@@ -1,163 +1,32 @@
-const CFG = window.SITE_CONFIG || {};
-const INSTAGRAM_FALLBACK = "https://www.instagram.com/golshifteh.labafi.hairstylist";
-const $ = (selector, root = document) => root.querySelector(selector);
-const safeUrl = (value) => {
-  try {
-    const url = new URL(String(value || "").trim());
-    return ["https:", "http:"].includes(url.protocol) ? url.href : "";
-  } catch { return ""; }
-};
-const safePhone = (value) => String(value || "").replace(/[^+\d]/g, "");
-const safeMediaPath = (value) => /^uploads\/[\w.-]+$/.test(String(value || "")) ? String(value) : "";
-const text = (selector, value) => document.querySelectorAll(selector).forEach(node => { node.textContent = value ?? ""; });
-
-function applyProfile(profile = {}) {
-  const name = profile.name || CFG.name || "گلشیفته لبافی";
-  const tagline = profile.tagline || CFG.tagline || "آرایشگر و استایلیست مو";
-  const bio = profile.bio || CFG.bio || "برای دیدن نمونه‌کارها و هماهنگی نوبت از راه‌های ارتباطی زیر استفاده کنید.";
-  const phone = profile.phone || CFG.phone || "09134049592";
-  const instagram = safeUrl(profile.instagram || CFG.instagram || INSTAGRAM_FALLBACK);
-  const threads = safeUrl(profile.threads || CFG.threads || "");
-  text("[data-name]", name);
-  text("[data-tagline]", tagline);
-  text("[data-bio]", bio);
-  text("[data-phone]", phone);
-  document.querySelectorAll("[data-phone-link]").forEach(a => { a.href = "tel:" + safePhone(phone); });
-  document.querySelectorAll("[data-instagram-link]").forEach(a => {
-    if (instagram) { a.href = instagram; a.hidden = false; }
-    else a.hidden = true;
-  });
-  const threadsLink = $("#threadsContact");
-  if (threadsLink) {
-    if (threads) { threadsLink.href = threads; threadsLink.hidden = false; }
-    else threadsLink.hidden = true;
-  }
+(() => {
+"use strict";
+const cfg=window.SITE_CONFIG||{},$=s=>document.querySelector(s),safeUrl=v=>{try{const u=new URL(String(v||"").trim());return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return""}},safePath=v=>/^uploads\/[\w.-]+\.(?:jpg|jpeg|png|webp|gif|avif|mp4|webm|mov)$/i.test(String(v||""))?v:"";
+let items=[],filter="all",query="";
+function profile(p={}) {
+ const name=p.name||cfg.name||"گلشیفته لبافی",phone=p.phone||cfg.phone||"09134049592",ig=safeUrl(p.instagram||cfg.instagram);
+ document.querySelectorAll("[data-name]").forEach(n=>n.textContent=name);
+ document.querySelectorAll("[data-tagline]").forEach(n=>n.textContent=p.tagline||cfg.tagline||"آرایشگر و استایلیست مو");
+ document.querySelectorAll("[data-bio]").forEach(n=>n.textContent=p.bio||cfg.bio||"برای آشنایی با خدمات و هماهنگی نوبت تماس بگیرید.");
+ document.querySelectorAll("[data-phone]").forEach(n=>n.textContent=phone);
+ document.querySelectorAll("[data-phone-link]").forEach(n=>n.href="tel:"+phone.replace(/[^+\d]/g,""));
+ document.querySelectorAll("[data-instagram-link]").forEach(n=>{n.href=ig||"https://www.instagram.com/golshifteh.labafi.hairstylist";n.hidden=!ig;});
+ const wa=$("#whatsappLink");if(wa){let num=phone.replace(/\D/g,"");if(num.startsWith("0"))num="98"+num.slice(1);wa.href="https://wa.me/"+num;}
+ const th=$("#threadsButton"),tu=safeUrl(p.threads);if(th){th.hidden=!tu;if(tu)th.href=tu;}
+ const services=$("#servicesGrid");if(services){services.replaceChildren();(Array.isArray(p.services)?p.services:[]).filter(x=>typeof x==="string"&&x.trim()).slice(0,12).forEach((s,i)=>{const a=document.createElement("article");a.className="service-card";const no=document.createElement("span");no.className="service-index";no.textContent=String(i+1).padStart(2,"0");const h=document.createElement("h3");h.textContent=s;const d=document.createElement("p");d.textContent="برای جزئیات و هماهنگی تماس بگیرید.";a.append(no,h,d);services.append(a);});if(!services.children.length){const d=document.createElement("div");d.className="service-placeholder";d.textContent="جزئیات خدمات از طریق تماس قابل پرس‌وجو است.";services.append(d);}}
+ if(p.seoDescription){const m=$('meta[name="description"]');if(m)m.content=String(p.seoDescription).slice(0,160);}
+ document.title=p.seoTitle||name+" | آرایشگر و استایلیست مو";
 }
-function emptyGallery(grid) {
-  const box = document.createElement("div");
-  box.className = "gallery-empty";
-  const icon = document.createElement("span");
-  icon.className = "empty-icon";
-  icon.innerHTML = '<i class="fa-regular fa-images" aria-hidden="true"></i>';
-  const heading = document.createElement("h3");
-  heading.textContent = "نمونه‌کارها به‌زودی اینجا قرار می‌گیرند";
-  const paragraph = document.createElement("p");
-  paragraph.textContent = "برای دیدن کارهای منتشرشده، صفحه اینستاگرام گلشیفته را ببینید. نمونه‌کارهای منتخب نیز از طریق پنل مدیریت به این گالری اضافه می‌شوند.";
-  const link = document.createElement("a");
-  link.className = "button button-light";
-  link.href = safeUrl(CFG.instagram) || INSTAGRAM_FALLBACK;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.textContent = "مشاهده اینستاگرام";
-  const linkIcon = document.createElement("i");
-  linkIcon.className = "fa-brands fa-instagram";
-  link.append(" ", linkIcon);
-  box.append(icon, heading, paragraph, link);
-  grid.append(box);
+function empty(title){const b=document.createElement("div");b.className="gallery-empty";const i=document.createElement("span");i.className="empty-icon";i.textContent="✳";const h=document.createElement("h3");h.textContent=title;const p=document.createElement("p");p.textContent="برای دیدن تازه‌ترین کارها، صفحه اینستاگرام گلشیفته را ببینید.";const a=document.createElement("a");a.className="button button-outline";a.href=cfg.instagram||"https://www.instagram.com/golshifteh.labafi.hairstylist";a.target="_blank";a.rel="noopener noreferrer";a.textContent="مشاهده اینستاگرام ↗";b.append(i,h,p,a);return b;}
+function drawFilters(){const host=$("#galleryFilters");if(!host)return;host.replaceChildren();const fs=[["همه","all"],["تصاویر","image"],["ویدیوها","video"],["لینک‌ها","link"]];[...new Set(items.filter(x=>x.published).map(x=>x.category).filter(Boolean))].slice(0,10).forEach(x=>fs.push([x,"cat:"+x]));fs.forEach(([label,key])=>{const b=document.createElement("button");b.type="button";b.className="filter-chip"+(filter===key?" active":"");b.dataset.filter=key;b.textContent=label;b.setAttribute("aria-pressed",String(filter===key));host.append(b);});host.hidden=!items.some(x=>x.published);}
+function draw(){const grid=$("#galleryGrid");if(!grid)return;drawFilters();grid.replaceChildren();const list=items.filter(x=>x.published===true&&(filter==="all"||(filter.startsWith("cat:")?x.category===filter.slice(4):x.type===filter))&&[x.title,x.description,x.category].join(" ").toLowerCase().includes(query)).sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0));if(!list.length){grid.append(empty(items.some(x=>x.published)?"نمونه‌کاری پیدا نشد":"گالری در انتظار نمونه‌کارهای واقعی است"));return;}
+ list.forEach(x=>{const card=document.createElement("article");card.className="gallery-item";const media=document.createElement("div");media.className="gallery-media";if(x.type==="image"||x.type==="video"){const path=safePath(x.src);if(!path)return;if(x.type==="image"){const btn=document.createElement("button");btn.type="button";btn.className="gallery-image-button";btn.dataset.preview=path;btn.dataset.caption=x.title||"نمونه‌کار";const img=document.createElement("img");img.src="./"+path;img.alt=x.title||"نمونه‌کار";img.loading="lazy";btn.append(img);media.append(btn);}else{const v=document.createElement("video");v.src="./"+path;v.controls=true;v.preload="metadata";v.playsInline=true;media.append(v);}}else if(x.type==="link"){const u=safeUrl(x.src);if(!u)return;const a=document.createElement("a");a.className="gallery-link-tile";a.href=u;a.target="_blank";a.rel="noopener noreferrer";a.textContent="مشاهده محتوای پیوندشده ↗";media.append(a);}else return;const meta=document.createElement("div");meta.className="gallery-meta";const h=document.createElement("h3");h.textContent=x.title||"نمونه‌کار";meta.append(h);if(x.description){const p=document.createElement("p");p.textContent=x.description;meta.append(p);}if(x.category){const c=document.createElement("small");c.className="gallery-category";c.textContent=x.category;meta.append(c);}card.append(media,meta);grid.append(card);});
 }
-function renderGallery(items = []) {
-  const grid = $("#galleryGrid");
-  if (!grid) return;
-  grid.replaceChildren();
-  const published = items.filter(item => item && item.published === true)
-    .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
-  if (!published.length) { emptyGallery(grid); $("#galleryFilters").hidden = true; return; }
-  for (const item of published) {
-    const card = document.createElement("article");
-    card.className = "gallery-item";
-    card.dataset.type = item.type;
-    const media = document.createElement("div");
-    media.className = "gallery-media";
-    if (item.type === "image" || item.type === "video") {
-      const path = safeMediaPath(item.src);
-      if (!path) continue;
-      if (item.type === "image") {
-        const image = document.createElement("img");
-        image.src = "./" + path;
-        image.alt = item.title || "نمونه‌کار گلشیفته لبافی";
-        image.loading = "lazy";
-        image.decoding = "async";
-        media.append(image);
-      } else {
-        const video = document.createElement("video");
-        video.src = "./" + path;
-        video.controls = true;
-        video.preload = "metadata";
-        video.playsInline = true;
-        video.setAttribute("aria-label", item.title || "ویدیوی نمونه‌کار");
-        media.append(video);
-      }
-    } else if (item.type === "link") {
-      const href = safeUrl(item.src);
-      if (!href) continue;
-      const link = document.createElement("a");
-      link.href = href;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.className = "gallery-link-tile";
-      const icon = document.createElement("i");
-      icon.className = "fa-solid fa-arrow-up-right-from-square";
-      const label = document.createElement("span");
-      label.textContent = "مشاهده محتوا";
-      link.append(icon, label);
-      media.append(link);
-    } else continue;
-    const meta = document.createElement("div");
-    meta.className = "gallery-meta";
-    const title = document.createElement("h3");
-    title.textContent = item.title || "نمونه‌کار";
-    meta.append(title);
-    if (item.description) {
-      const description = document.createElement("p");
-      description.textContent = item.description;
-      meta.append(description);
-    }
-    if (item.category) {
-      const category = document.createElement("small");
-      category.className = "gallery-category";
-      category.textContent = item.category;
-      meta.append(category);
-    }
-    card.append(media, meta);
-    grid.append(card);
-  }
-  $("#galleryFilters").hidden = !grid.querySelector(".gallery-item");
-}
-function setupFilters() {
-  const holder = $("#galleryFilters");
-  holder?.addEventListener("click", event => {
-    const button = event.target.closest("[data-filter]");
-    if (!button) return;
-    holder.querySelectorAll("[data-filter]").forEach(el => el.classList.toggle("active", el === button));
-    const key = button.dataset.filter;
-    document.querySelectorAll(".gallery-item").forEach(card => {
-      card.hidden = key !== "all" && card.dataset.type !== key;
-    });
-  });
-}
-async function loadSiteData() {
-  try {
-    const response = await fetch("./data/site.json", { cache: "no-store" });
-    if (!response.ok) throw new Error("site data unavailable");
-    const payload = await response.json();
-    applyProfile(payload.profile || {});
-    renderGallery(Array.isArray(payload.items) ? payload.items : []);
-  } catch (error) {
-    console.warn("Site content is using its default profile.", error);
-    applyProfile();
-    renderGallery([]);
-  }
-}
-const menuButton = $("#menuToggle");
-const nav = $("#mainNav");
-menuButton?.addEventListener("click", () => {
-  const opened = nav.classList.toggle("open");
-  menuButton.setAttribute("aria-expanded", String(opened));
-  menuButton.innerHTML = opened ? '<i class="fa-solid fa-xmark"></i>' : '<i class="fa-solid fa-bars"></i>';
-});
-nav?.querySelectorAll("a").forEach(link => link.addEventListener("click", () => {
-  nav.classList.remove("open");
-  menuButton?.setAttribute("aria-expanded", "false");
-}));
-setupFilters();
-loadSiteData();
+$("#galleryFilters")?.addEventListener("click",e=>{const b=e.target.closest("[data-filter]");if(b){filter=b.dataset.filter;draw();}});
+$("#gallerySearch")?.addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();draw();});
+$("#galleryGrid")?.addEventListener("click",e=>{const b=e.target.closest("[data-preview]");if(!b)return;const d=$("#mediaDialog"),img=$("#dialogImage");if(!d||!img||!d.showModal)return;img.src="./"+b.dataset.preview;img.alt=b.dataset.caption||"نمونه‌کار";$("#dialogCaption").textContent=b.dataset.caption||"";d.showModal();});
+$("#mediaDialog")?.addEventListener("click",e=>{if(e.target===e.currentTarget)e.currentTarget.close();});
+$("#mediaDialog")?.addEventListener("close",()=>{$("#dialogImage").src="";});
+const toggle=$("#menuToggle"),nav=$("#mainNav");toggle?.addEventListener("click",()=>{const open=nav.classList.toggle("open");toggle.setAttribute("aria-expanded",String(open));toggle.textContent=open?"×":"☰";});nav?.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{nav.classList.remove("open");toggle?.setAttribute("aria-expanded","false");if(toggle)toggle.textContent="☰";}));
+$("#currentYear").textContent=String(new Date().getFullYear());
+fetch("./data/site.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("data");return r.json();}).then(d=>{profile(d.profile||{});items=Array.isArray(d.items)?d.items:[];draw();}).catch(()=>{profile();items=[];draw();});
+})();
