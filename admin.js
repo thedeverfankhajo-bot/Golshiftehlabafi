@@ -537,8 +537,11 @@
     // especially important for Android gallery files around 100–500 KB.
     // Uploading the original also preserves their original quality.
     if (signatureMime && file.size <= 1024 * 1024) {
-      const copied = await copyImageThroughCanvas(file, mime, false);
-      return { file: copied, label: "عکس کوچک؛ کپی امن بدون افت محسوس کیفیت" };
+      // The picker File was already snapshotted into browser-owned memory
+      // immediately on selection. Copy its bytes directly; no image decoder,
+      // Canvas, or object URL is needed for small JPEG/PNG/WebP files.
+      const copied = await makeOriginalImageFile(file, mime);
+      return { file: copied, label: "عکس کوچک؛ کپی مستقیم و امن، بدون Canvas" };
     }
 
     let decoded;
