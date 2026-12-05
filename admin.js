@@ -284,10 +284,37 @@
     return true;
   }
 
+  function loadImageFromSource(source) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.decoding = "async";
+      // Install handlers before setting src: cached/local Android images may
+      // complete immediately, otherwise the load event can be missed.
+      image.onload = () => {
+        if (image.naturalWidth > 0 && image.naturalHeight > 0) resolve(image);
+        else reject(new Error("تصویر باز شد اما ابعاد قابل خواندن ندارد."));
+      };
+      image.onerror = () => reject(new Error("مرورگر نتوانست دادهٔ تصویر را رمزگشایی کند."));
+      image.src = source;
+      if (image.complete && image.naturalWidth > 0 && image.naturalHeight > 0) {
+        resolve(image);
+      }
+    });
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("خواندن فایل تصویر ناموفق بود."));
+      reader.onerror = () => reject(new Error("خواندن فایل تصویر از حافظه گوشی ناموفق بود."));
+      reader.onabort = () => reject(new Error("خواندن فایل تصویر لغو شد."));
+      reader.readAsDataURL(file);
+    });
+  }
+
   async function decodeImageFile(file) {
-    // The returned handle owns the decoded image until drawImage has finished.
-    // Previously the fallback object URL was revoked before the caller drew the image,
-    // which broke even ordinary JPEG files on browsers where createImageBitmap failed.
     if (typeof createImageBitmap === "function") {
       try {
         const bitmap = await createImageBitmap(file);
@@ -296,31 +323,39 @@
           release() { if (typeof bitmap.close === "function") bitmap.close(); }
         };
       } catch {
-        // Fall back to an HTMLImageElement while retaining its object URL.
+        // Some mobile browser / camera file providers do not support
+        // createImageBitmap for every JPEG encoding. Continue with Image().
       }
     }
 
-    const objectUrl = URL.createObjectURL(file);
-    const image = new Image();
-    image.decoding = "async";
+    let objectUrl = "";
     try {
-      image.src = objectUrl;
-      await new Promise((resolve, reject) => {
-        image.onload = resolve;
-        image.onerror = () => reject(new Error("تصویر در مرورگر قابل خواندن نیست."));
-      });
+      objectUrl = URL.createObjectURL(file);
+      const image = await loadImageFromSource(objectUrl);
       return {
         image,
-        release() { URL.revokeObjectURL(objectUrl); }
+        release() {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          objectUrl = "";
+        }
       };
-    } catch (error) {
-      URL.revokeObjectURL(objectUrl);
-      const mime = detectedMime(file);
-      if (mime === "image/heic" || mime === "image/heif" ||
-          /\\.(heic|heif)$/i.test(String(file.name || ""))) {
-        throw new Error("مرورگر این فرمت HEIC/HEIF را پشتیبانی نمی‌کند. عکس را از گالری گوشی به‌صورت JPG یا PNG خروجی بگیرید.");
+    } catch (objectUrlError) {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+
+      // FileReader data URL fallback helps with Android document/gallery
+      // providers that return an unusual Blob URL implementation.
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        const image = await loadImageFromSource(dataUrl);
+        return { image, release() {} };
+      } catch {
+        const mime = detectedMime(file);
+        if (mime === "image/heic" || mime === "image/heif" ||
+            /\.(heic|heif)$/i.test(String(file.name || ""))) {
+          throw new Error("مرورگر این فرمت HEIC/HEIF را پشتیبانی نمی‌کند. عکس را از گالری گوشی به‌صورت JPG یا PNG خروجی بگیرید.");
+        }
+        throw new Error("مرورگر نتوانست عکس را برای فشرده‌سازی باز کند. پیش‌نمایش فایل ممکن است نمایش داده شود، اما رمزگشایی آن در Canvas شکست خورده است. یک نسخه JPG/PNG دیگر از گالری انتخاب کنید.");
       }
-      throw new Error("مرورگر نتوانست تصویر را بخواند. فایل را دوباره از گالری انتخاب کنید یا نسخه JPG/PNG آن را امتحان کنید.");
     }
   }
 
