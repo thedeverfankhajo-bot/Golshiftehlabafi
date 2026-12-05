@@ -2,6 +2,30 @@
 
 وب‌سایت فارسی و راست‌چین معرفی **گلشیفته لبافی، آرایشگر و استایلیست مو** با گالری نمونه‌کار و پنل مدیریت GitHub.
 
+
+![Experimental project](https://img.shields.io/badge/NOTICE-EXPERIMENTAL-d93025?style=flat-square)
+![Not open source](https://img.shields.io/badge/LICENSE-NOT_OPEN_SOURCE-b42318?style=flat-square)
+![Persian only](https://img.shields.io/badge/LANGUAGE-PERSIAN_ONLY-f4c542?style=flat-square)
+![Current version complete](https://img.shields.io/badge/STATUS-CURRENT_VERSION_COMPLETE-218739?style=flat-square)
+![Ready for testing](https://img.shields.io/badge/STATUS-READY_FOR_TESTING-218739?style=flat-square)
+
+> [!CAUTION]
+> **این یک پروژهٔ آزمایشی است.** پنل مدیریت از GitHub Fine-grained Token در مرورگر استفاده می‌کند و احراز هویت سمت سرور ندارد. فقط از توکن محدود به همین مخزن استفاده کنید؛ توکن را منتشر نکنید و قبل از استفاده جدی، آپلود و بازیابی محتوا را روی دستگاه واقعی آزمایش کنید.
+
+> [!CAUTION]
+> **این پروژه متن‌باز نیست.** مخزن فعلاً عمومی است و کد آن قابل مشاهده و دریافت است، اما عمومی‌بودن مخزن به معنی اعطای مجوز متن‌باز یا اجازهٔ بازاستفاده و بازنشر نیست.
+
+> [!WARNING]
+> **فعلاً فقط زبان فارسی پشتیبانی می‌شود.** انتخاب زبان یا افزودن زبان‌های دیگر از طریق نسخهٔ فعلی سایت و پنل مدیریت امکان‌پذیر نیست.
+
+> [!TIP]
+> **وضعیت سبز — توسعهٔ نسخهٔ فعلی تکمیل شده است.** امکانات اصلی معرفی، گالری، پنل مدیریت و ذخیره‌سازی GitHub در مخزن پیاده‌سازی شده‌اند.
+
+> [!TIP]
+> **وضعیت سبز — آمادهٔ آزمایش است.** نسخهٔ فعلی برای بررسی و آزمایش امکانات آماده است؛ این وضعیت به معنی تضمین عملکرد بی‌نقص روی همهٔ دستگاه‌ها نیست.
+
+[مشاهدهٔ اطلاعیه‌ها و محدودیت‌های پروژه](PROJECT-NOTICES.md)
+
 [![Instagram @golshifteh.labafi.hairstylist](https://img.shields.io/badge/Instagram-%40golshifteh.labafi.hairstylist-E4405F?logo=instagram&logoColor=white)](https://www.instagram.com/golshifteh.labafi.hairstylist)
 
 ## لینک‌ها
