@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#30262b">
-  <title>پنل مدیریت | گلشیفته لبافی</title>
+  <meta name="theme-color" content="#29212a">
+  <title>مدیریت سایت | گلشیفته لبافی</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -13,49 +13,52 @@
   <link rel="stylesheet" href="admin.css">
 </head>
 <body>
+  <a class="skip-link" href="#adminMain">رفتن به پنل</a>
   <header class="admin-top">
     <a href="index.html" class="back-site"><i class="fa-solid fa-arrow-right"></i> مشاهده سایت</a>
     <strong>پنل مدیریت گلشیفته لبافی</strong>
-    <span class="admin-mark"><i class="fa-solid fa-spa"></i></span>
+    <span class="admin-mark">GL</span>
   </header>
-  <main class="admin-shell">
+  <main class="admin-shell" id="adminMain">
     <section class="panel login-panel" id="loginPanel">
       <div class="panel-icon"><i class="fa-brands fa-github"></i></div>
       <p class="eyebrow">مدیریت خصوصی محتوا</p>
-      <h1>اتصال امن به مخزن سایت</h1>
-      <p class="muted">برای ویرایش سایت، یک توکن Fine-grained گیت‌هاب با دسترسی محدود به همین مخزن وارد کنید.</p>
+      <h1>ورود به مدیریت سایت</h1>
+      <p class="muted">با توکن محدود گیت‌هاب به همین مخزن متصل شوید. توکن در حافظه همین صفحه می‌ماند و در مرورگر ذخیره نمی‌شود.</p>
       <form id="connectForm">
         <label>GitHub Fine-grained token
-          <input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..." required>
+          <input id="githubToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_..." required>
         </label>
-        <button class="primary-btn" id="connectButton" type="submit"><i class="fa-solid fa-lock"></i> اتصال و ورود</button>
+        <button class="primary-btn" id="connectButton" type="submit"><i class="fa-solid fa-lock"></i> اتصال امن</button>
       </form>
       <div class="security-note">
-        <strong><i class="fa-solid fa-shield-halved"></i> تنظیم دسترسی پیشنهادی</strong>
+        <strong><i class="fa-solid fa-shield-halved"></i> تنظیم دسترسی ضروری</strong>
         <ol>
-          <li>در گیت‌هاب یک Fine-grained personal access token بسازید.</li>
-          <li>دسترسی مخزن را فقط روی <code>Golshiftehlabafi</code> بگذارید.</li>
-          <li>در بخش Repository permissions، فقط <b>Contents: Read and write</b> و <b>Metadata: Read-only</b> را فعال کنید.</li>
-          <li>برای توکن تاریخ انقضا تعیین کنید و آن را برای هیچ‌کس ارسال نکنید.</li>
+          <li>یک Fine-grained personal access token بسازید.</li>
+          <li>دسترسی را فقط به مخزن <code>Golshiftehlabafi</code> محدود کنید.</li>
+          <li>در Repository permissions، گزینه <b>Contents: Read and write</b> را فعال کنید. Metadata باید Read-only باشد.</li>
+          <li>تاریخ انقضا تعیین کنید و توکن را برای کسی نفرستید.</li>
         </ol>
-        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">ساخت توکن در GitHub <i class="fa-solid fa-arrow-up-left-from-square"></i></a>
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">ساخت توکن در GitHub ↗</a>
       </div>
-      <p class="notice" id="loginNotice" role="status">توکن فقط تا زمان بستن یا تازه‌سازی همین صفحه در حافظه می‌ماند و در مرورگر ذخیره نمی‌شود.</p>
+      <p class="notice" id="loginNotice" role="status">توکن فقط هنگام استفاده در متغیر حافظه صفحه نگهداری می‌شود. در صفحه عمومی یا فایل‌های مخزن قرار نمی‌گیرد.</p>
     </section>
 
     <section id="dashboard" hidden>
       <div class="welcome-row">
         <div><p class="eyebrow">داشبورد سایت</p><h1>مدیریت محتوای گلشیفته</h1><p class="muted" id="connectionStatus">متصل به مخزن GitHub</p></div>
         <div class="welcome-actions">
-          <button class="secondary-btn" id="exportButton"><i class="fa-solid fa-download"></i> پشتیبان JSON</button>
-          <button class="logout-btn" id="logoutButton"><i class="fa-solid fa-right-from-bracket"></i> قطع اتصال</button>
+          <button class="secondary-btn" id="exportButton" type="button"><i class="fa-solid fa-download"></i> پشتیبان JSON</button>
+          <button class="logout-btn" id="logoutButton" type="button"><i class="fa-solid fa-right-from-bracket"></i> قطع اتصال</button>
         </div>
       </div>
+
       <div class="stats-row">
         <div class="stat-card"><span>کل محتوا</span><strong id="totalCount">۰</strong></div>
         <div class="stat-card"><span>منتشرشده</span><strong id="publishedCount">۰</strong></div>
         <div class="stat-card"><span>پیش‌نویس</span><strong id="draftCount">۰</strong></div>
       </div>
+
       <div class="dashboard-grid">
         <section class="panel">
           <div class="panel-heading"><div><p class="eyebrow">اطلاعات عمومی</p><h2>پروفایل و راه‌های ارتباطی</h2></div><i class="fa-regular fa-id-card"></i></div>
@@ -66,17 +69,32 @@
             <label>شماره تماس<input id="profilePhone" type="tel" maxlength="25"></label>
             <label>لینک اینستاگرام<input id="profileInstagram" type="url" placeholder="https://www.instagram.com/..."></label>
             <label class="full">لینک تردز (اختیاری)<input id="profileThreads" type="url" placeholder="https://www.threads.net/@..."></label>
-            <button class="primary-btn full" type="submit" id="saveProfileButton">ذخیره پروفایل <i class="fa-solid fa-check"></i></button>
+            <label class="full">خدمات (هر خدمت در یک خط)<textarea id="profileServices" maxlength="1200" rows="4" placeholder="رنگ و مش&#10;کوتاهی مو&#10;براشینگ"></textarea></label>
+            <label class="full">عنوان سئو<input id="profileSeoTitle" maxlength="70"></label>
+            <label class="full">توضیحات سئو<textarea id="profileSeoDescription" maxlength="160" rows="2"></textarea></label>
+            <button class="primary-btn full" type="submit" id="saveProfileButton">ذخیره اطلاعات <i class="fa-solid fa-check"></i></button>
           </form>
         </section>
 
         <section class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">مدیریت گالری</p><h2 id="editorHeading">افزودن نمونه‌کار جدید</h2></div><i class="fa-regular fa-images"></i></div>
+          <div class="panel-heading"><div><p class="eyebrow">مدیریت گالری</p><h2 id="editorHeading">افزودن نمونه‌کار</h2></div><i class="fa-regular fa-images"></i></div>
           <form id="itemForm" class="form-grid">
             <input id="itemId" type="hidden">
             <label>عنوان نمونه‌کار<input id="itemTitle" maxlength="100" required placeholder="مثلاً رنگ مو"></label>
             <label>نوع محتوا<select id="itemType"><option value="image">تصویر</option><option value="video">ویدیو</option><option value="link">لینک خارجی</option></select></label>
-            <label class="full" id="uploadField">انتخاب فایل تصویر یا ویدیو<input id="itemFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime"><small class="field-help">تصویر حداکثر ۸ مگابایت؛ ویدیو حداکثر ۲۰ مگابایت.</small></label>
+            <label class="full" id="uploadField">انتخاب فایل تصویر یا ویدیو
+              <input id="itemFile" type="file" accept="image/*,video/mp4,video/webm,video/quicktime">
+              <small class="field-help">عکس‌ها به‌صورت خودکار به WebP کم‌حجم تبدیل می‌شوند؛ ویدیو حداکثر ۱۲ مگابایت.</small>
+            </label>
+            <div class="upload-preview full" id="uploadPreview" hidden>
+              <img id="previewImage" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden>
+              <div class="upload-file-meta"><strong id="selectedFileName">فایلی انتخاب نشده</strong><small id="selectedFileInfo"></small></div>
+              <button id="clearFileButton" class="secondary-btn" type="button">پاک‌کردن فایل</button>
+            </div>
+            <div class="progress-wrap full" id="uploadProgressWrap" hidden>
+              <div class="progress-heading"><span id="uploadProgressLabel">در حال آماده‌سازی فایل...</span><strong id="uploadProgressPercent">۰٪</strong></div>
+              <progress id="uploadProgress" max="100" value="0"></progress>
+            </div>
             <label class="full" id="linkField" hidden>آدرس لینک<input id="itemUrl" type="url" placeholder="https://..."></label>
             <label>دسته‌بندی<input id="itemCategory" maxlength="40" placeholder="مثلاً رنگ و لایت"></label>
             <label>ترتیب نمایش<input id="itemOrder" type="number" min="0" max="9999" value="0"></label>
@@ -87,21 +105,21 @@
               <button class="secondary-btn" type="button" id="cancelEditButton" hidden>لغو ویرایش</button>
             </div>
           </form>
-          <p class="tiny-note">فایل‌های رسانه‌ای در پوشه uploads مخزن ذخیره می‌شوند. لینک خارجی باید با HTTPS یا HTTP آغاز شود.</p>
+          <p class="tiny-note">فایل رسانه‌ای در پوشه uploads مخزن ذخیره می‌شود. برای کاهش خطا، عکس بزرگ پیش از آپلود به WebP تبدیل و کوچک می‌شود.</p>
         </section>
       </div>
 
       <section class="panel content-panel">
         <div class="panel-heading list-heading">
-          <div><p class="eyebrow">انتشار و ویرایش</p><h2>فهرست نمونه‌کارها</h2></div>
+          <div><p class="eyebrow">انتشار و ویرایش</p><h2>محتواهای گالری</h2></div>
           <div class="list-tools">
-            <input id="searchItems" type="search" placeholder="جستجو در عنوان و دسته‌بندی">
-            <button class="secondary-btn" id="refreshButton"><i class="fa-solid fa-rotate"></i> تازه‌سازی</button>
+            <input id="searchItems" type="search" placeholder="جستجو در عنوان و دسته‌بندی" aria-label="جستجوی نمونه‌کارها">
+            <button class="secondary-btn" id="refreshButton" type="button"><i class="fa-solid fa-rotate"></i> تازه‌سازی</button>
           </div>
         </div>
-        <div id="itemsList" class="items-list"><p class="muted">هنوز محتوایی ثبت نشده است.</p></div>
+        <div id="itemsList" class="items-list"><p class="muted">در حال بارگذاری...</p></div>
       </section>
-      <p class="dashboard-footer">با ذخیره هر تغییر، یک commit جدید در مخزن GitHub ایجاد می‌شود؛ سایت عمومی پس از انتشار Pages محتوای جدید را نمایش می‌دهد.</p>
+      <p class="dashboard-footer">هر ذخیره‌سازی یک commit مستقل در GitHub ایجاد می‌کند. محتوای منتشرشده پس از به‌روزرسانی GitHub Pages نمایش داده می‌شود.</p>
     </section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </main>
