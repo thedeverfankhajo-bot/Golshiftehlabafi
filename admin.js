@@ -11,9 +11,40 @@ function notify(message, error=false) {
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.className="toast",4200);
 }
 function setLoginMessage(message, error=false) { $("loginNotice").textContent=message; $("loginNotice").classList.toggle("error-text",error); }
-function showLoggedOut() { loginPanel.hidden=false; dashboard.hidden=true; }
-function showDashboard(user) { loginPanel.hidden=true; dashboard.hidden=false; $("signedInAs").textContent=user?.email || ""; loadDashboard(); }
-function escapeText(value="") { return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+let dashboardUserId = null;
+let authCheckSerial = 0;
+function showLoggedOut() {
+  authCheckSerial++;
+  dashboardUserId = null;
+  loginPanel.hidden = false;
+  dashboard.hidden = true;
+}
+async function showDashboard(user) {
+  const serial = ++authCheckSerial;
+  const { data, error } = await sb.rpc("is_site_admin");
+  if (serial !== authCheckSerial) return;
+  if (error || data !== true) {
+    dashboardUserId = null;
+    await sb.auth.signOut();
+    showLoggedOut();
+    setLoginMessage("این حساب در فهرست مدیران مجاز نیست. دسترسی باید در جدول site_admins توسط مالک سایت ثبت شود.", true);
+    return;
+  }
+  if (dashboardUserId === user?.id) return;
+  dashboardUserId = user?.id || null;
+  loginPanel.hidden = true;
+  dashboard.hidden = false;
+  $("signedInAs").textContent = user?.email || "";
+  await loadDashboard();
+}
+function safeHttpUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+  } catch { return ""; }
+}
 
 async function loadProfile() {
   const {data,error}=await sb.from("site_profile").select("*").eq("id",1).maybeSingle();
@@ -61,12 +92,20 @@ $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault(); if(!sb){setLoginMessage("تنظیمات Supabase کامل نیست. فایل config.js را طبق راهنما تکمیل کنید.",true);return;}
   const {data,error}=await sb.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});
   if(error){setLoginMessage("ورود انجام نشد. ایمیل و رمز عبور را بررسی کنید.",true);return;}
-  showDashboard(data.user);
+  await showDashboard(data.user);
 });
 $("logoutBtn").addEventListener("click",async()=>{await sb.auth.signOut();showLoggedOut();});
 $("profileForm").addEventListener("submit",async e=>{
   e.preventDefault();
-  const profile={id:1,name:$("profileName").value.trim(),tagline:$("profileTagline").value.trim(),bio:$("profileBio").value.trim(),phone:$("profilePhone").value.trim(),instagram:$("profileInstagram").value.trim(),threads:$("profileThreads").value.trim(),updated_at:new Date().toISOString()};
+  const instagramInput = $("profileInstagram").value.trim();
+  const threadsInput = $("profileThreads").value.trim();
+  const instagram = safeHttpUrl(instagramInput);
+  const threads = safeHttpUrl(threadsInput);
+  if ((instagramInput && !instagram) || (threadsInput && !threads)) {
+    notify("لینک شبکه اجتماعی باید با http:// یا https:// شروع شود.", true);
+    return;
+  }
+  const profile={id:1,name:$("profileName").value.trim(),tagline:$("profileTagline").value.trim(),bio:$("profileBio").value.trim(),phone:$("profilePhone").value.trim(),instagram,threads,updated_at:new Date().toISOString()};
   const {error}=await sb.from("site_profile").upsert(profile,{onConflict:"id"});
   if(error){notify("ذخیره اطلاعات ناموفق بود: "+error.message,true);return;}
   notify("اطلاعات سایت ذخیره شد.");
@@ -91,20 +130,25 @@ async function deleteOldUploadedFile(url) {
   if(path) await sb.storage.from(cfg.storageBucket||"portfolio").remove([path]);
 }
 async function saveUploadedFile(file,type) {
-  const max=type==="video"?100*1024*1024:15*1024*1024;
-  if(file.size>max) throw new Error(type==="video"?"حجم ویدیو باید کمتر از ۱۰۰ مگابایت باشد.":"حجم عکس باید کمتر از ۱۵ مگابایت باشد.");
-  const ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"");
-  const path="portfolio/"+Date.now()+"-"+crypto.randomUUID()+"."+ext;
-  const {error}=await sb.storage.from(cfg.storageBucket||"portfolio").upload(path,file,{upsert:false,contentType:file.type,cacheControl:"3600"});
+  const imageTypes = new Set(["image/jpeg","image/png","image/webp","image/gif"]);
+  const videoTypes = new Set(["video/mp4","video/webm","video/quicktime"]);
+  const allowed = type === "video" ? videoTypes : imageTypes;
+  if (!allowed.has(file.type)) throw new Error("فرمت فایل پشتیبانی نمی‌شود. از JPEG، PNG، WebP، GIF یا MP4، WebM، MOV استفاده کنید.");
+  const max = type === "video" ? 100*1024*1024 : 15*1024*1024;
+  if (file.size > max) throw new Error(type==="video" ? "حجم ویدیو باید کمتر از ۱۰۰ مگابایت باشد." : "حجم عکس باید کمتر از ۱۵ مگابایت باشد.");
+  const extensions = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif","video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
+  const path = "portfolio/" + Date.now() + "-" + crypto.randomUUID() + "." + extensions[file.type];
+  const {error} = await sb.storage.from(cfg.storageBucket||"portfolio").upload(path,file,{upsert:false,contentType:file.type,cacheControl:"3600"});
   if(error) throw error;
-  const {data}=sb.storage.from(cfg.storageBucket||"portfolio").getPublicUrl(path);
+  const {data} = sb.storage.from(cfg.storageBucket||"portfolio").getPublicUrl(path);
   return data.publicUrl;
 }
 $("itemForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const id=$("itemId").value, type=$("itemType").value, file=$("itemFile").files[0], old=currentItems.find(x=>x.id===id);
   const title=$("itemTitle").value.trim(); if(!title){notify("عنوان محتوا را وارد کنید.",true);return;}
-  let mediaUrl=type==="link"?$("itemUrl").value.trim():(old?.media_type===type?old.media_url:"");
+  let mediaUrl=type==="link"?safeHttpUrl($("itemUrl").value):(old?.media_type===type?old.media_url:"");
+  if (type === "link" && !mediaUrl) { notify("لینک باید یک نشانی معتبر با http:// یا https:// باشد.", true); return; }
   try{
     $("saveItemBtn").disabled=true;$("saveItemBtn").textContent="در حال ذخیره...";
     if(file){if(type==="link") throw new Error("برای لینک فایل انتخاب نکنید.");mediaUrl=await saveUploadedFile(file,type);}
@@ -124,6 +168,9 @@ $("refreshBtn").addEventListener("click",loadDashboard);
 if(!configured){setLoginMessage("برای فعال‌شدن پنل، Project URL و anon/publishable key را در config.js تنظیم کنید.",true);}
 else{
   const {data:{session}}=await sb.auth.getSession();
-  if(session) showDashboard(session.user); else showLoggedOut();
-  sb.auth.onAuthStateChange((_event,session)=>{if(session)showDashboard(session.user);else showLoggedOut();});
+  if(session) await showDashboard(session.user); else showLoggedOut();
+  sb.auth.onAuthStateChange((_event,session)=>{
+    if (session) setTimeout(() => { void showDashboard(session.user); }, 0);
+    else showLoggedOut();
+  });
 }
