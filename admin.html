@@ -84,7 +84,7 @@
             <label>نوع محتوا<select id="itemType"><option value="image">تصویر</option><option value="video">ویدیو</option><option value="link">لینک خارجی</option></select></label>
             <label class="full" id="uploadField">انتخاب فایل تصویر یا ویدیو
               <input id="itemFile" type="file" accept="image/*,video/mp4,video/webm,video/quicktime">
-              <small class="field-help">عکس‌ها به‌صورت خودکار به WebP کم‌حجم تبدیل می‌شوند؛ ویدیو حداکثر ۱۲ مگابایت.</small>
+              <small class="field-help">عکس ابتدا در حافظه مرورگر به فایل مستقل تبدیل می‌شود تا خطای دسترسی موقت اندروید رفع شود؛ عکس‌های بزرگ به WebP/JPG کم‌حجم تبدیل می‌شوند. ویدیو حداکثر ۱۰ مگابایت.</small>
             </label>
             <div class="upload-preview full" id="uploadPreview" hidden>
               <img id="previewImage" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden>
@@ -123,6 +123,6 @@
     </section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </main>
-  <script src="admin.js?v=20261205-jpg-direct-3" defer></script>
+  <script src="admin.js?v=20261205-android-blob-copy-4" defer></script>
 </body>
 </html>
