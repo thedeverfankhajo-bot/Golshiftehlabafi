@@ -1,4 +1,4 @@
-name: Deploy static site to GitHub Pages
+name: Validate and deploy static site to GitHub Pages
 on:
   push:
     branches: [main]
@@ -16,6 +16,49 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check admin.js
+          node --check config.js
+      - name: Validate site data and local assets
+        run: |
+          python - <<'PY'
+          import json
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          root = Path(".")
+          data = json.loads((root / "data/site.json").read_text(encoding="utf-8"))
+          assert isinstance(data.get("profile"), dict), "profile must be an object"
+          assert isinstance(data.get("items"), list), "items must be an array"
+
+          class Audit(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+                  self.refs = []
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if attrs.get("id"):
+                      value = attrs["id"]
+                      assert value not in self.ids, f"duplicate id: {value}"
+                      self.ids.add(value)
+                  for key in ("src", "href"):
+                      value = attrs.get(key, "")
+                      if value and not value.startswith(("http://", "https://", "mailto:", "tel:", "#", "data:")):
+                          path = value.split("?", 1)[0].split("#", 1)[0]
+                          if path and not path.startswith("//"):
+                              self.refs.append(path)
+
+          for filename in ("index.html", "admin.html"):
+              parser = Audit()
+              parser.feed((root / filename).read_text(encoding="utf-8"))
+              for ref in parser.refs:
+                  if ref.endswith((".css", ".js", ".json", ".png", ".jpg", ".svg", ".webp")):
+                      assert (root / ref).exists(), f"{filename}: missing local asset {ref}"
+          print("Site data, HTML IDs and local assets validated.")
+          PY
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site files
