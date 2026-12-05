@@ -239,7 +239,13 @@
         }
       } catch (verifyError) {
         if (verifyError?.code === "CONFLICT") throw verifyError;
-        // The original write error is more useful if the verification read also failed.
+        // A failed read-back leaves the write outcome unknown. Never delete media
+        // that may already be referenced by a successfully committed JSON update.
+        if (!writeError.status) {
+          const ambiguous = new Error("پاسخ ذخیره‌سازی نامشخص است؛ ممکن است GitHub تغییر را ثبت کرده باشد. برای جلوگیری از حذف رسانهٔ سالم، فایل جدید حفظ شد. ابتدا تازه‌سازی کنید.");
+          ambiguous.code = "AMBIGUOUS";
+          throw ambiguous;
+        }
       }
       throw writeError;
     }
@@ -846,8 +852,8 @@
       try {
         await writeSiteData(previous ? "Update portfolio item" : "Add portfolio item");
       } catch (error) {
-        if (error.code !== "CONFLICT") siteData.items = previousItems;
-        if (uploadedPath) await cleanupUploaded(uploadedPath);
+        if (error.code !== "CONFLICT" && error.code !== "AMBIGUOUS") siteData.items = previousItems;
+        if (uploadedPath && error.code !== "AMBIGUOUS") await cleanupUploaded(uploadedPath);
         if (error.code === "CONFLICT") renderItems();
         throw error;
       }
@@ -867,6 +873,9 @@
       resetEditor();
       toast(previous ? "نمونه‌کار ویرایش شد." : "نمونه‌کار اضافه شد.");
     } catch (error) {
+      if (error.code === "AMBIGUOUS") {
+        try { await refreshAll(); } catch { /* Keep the uncertain item and its media for manual refresh. */ }
+      }
       toast("ذخیره نمونه‌کار ناموفق بود: " + error.message, true);
     } finally {
       setBusy(false);
