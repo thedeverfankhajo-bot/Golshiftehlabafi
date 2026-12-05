@@ -369,23 +369,106 @@
     });
   }
 
-  async function prepareImage(file) {
-    const mime = detectedMime(file);
-    if (!mime.startsWith("image/")) {
-      throw new Error("نوع فایل عکس تشخیص داده نشد. یک فایل JPG، PNG، WebP یا GIF انتخاب کنید.");
+  async function sniffImageMime(file) {
+    const bytes = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+    const ascii = (from, to) => String.fromCharCode(...bytes.slice(from, to));
+
+    // Verify the binary signature instead of trusting the browser's MIME label
+    // or Android's often unusual gallery filename.
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+      return "image/jpeg";
     }
-    if (!file.size) throw new Error("فایل عکس خالی است.");
+    if (bytes.length >= 8 &&
+        bytes[0] === 0x89 && ascii(1, 4) === "PNG" &&
+        bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) {
+      return "image/png";
+    }
+    if (bytes.length >= 12 && (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a")) {
+      return "image/gif";
+    }
+    if (bytes.length >= 12 && ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") {
+      return "image/webp";
+    }
+    if (bytes.length >= 12 && ascii(4, 8) === "ftyp") {
+      const brand = ascii(8, 12);
+      if (["avif", "avis"].includes(brand)) return "image/avif";
+      if (["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(brand)) return "image/heic";
+    }
+    return "";
+  }
+
+  function makeOriginalImageFile(file, mime) {
+    const extensionByMime = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/avif": "avif",
+      "image/gif": "gif"
+    };
+    const extension = extensionByMime[mime];
+    if (!extension) throw new Error("فرمت واقعی عکس قابل تشخیص نیست.");
+    const baseName = String(file.name || "portfolio")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 45) || "portfolio";
+    return new File([file], baseName + "." + extension, {
+      type: mime,
+      lastModified: file.lastModified || Date.now()
+    });
+  }
+
+  async function prepareImage(file) {
+    if (!file || !file.size) throw new Error("فایل عکس خالی است.");
     if (file.size > 40 * 1024 * 1024) throw new Error("حجم عکس اصلی بیشتر از ۴۰ مگابایت است.");
 
-    if (mime === "image/gif") {
-      if (!(await hasFileSignature(file, "gif"))) throw new Error("فایل GIF معتبر نیست.");
-      if (file.size > 2.5 * 1024 * 1024) {
-        throw new Error("برای حفظ انیمیشن GIF، حجم آن باید کمتر از ۲٫۵ مگابایت باشد؛ عکس را به JPG/WebP تبدیل کنید.");
-      }
-      return { file, label: "GIF متحرک بدون تغییر" };
+    const signatureMime = await sniffImageMime(file);
+    const declaredMime = detectedMime(file);
+    const mime = signatureMime || declaredMime;
+
+    if (!mime.startsWith("image/")) {
+      throw new Error("فرمت واقعی فایل عکس تشخیص داده نشد. یک عکس JPG، PNG یا WebP از گالری انتخاب کنید.");
+    }
+    if (signatureMime && declaredMime.startsWith("image/") &&
+        declaredMime !== signatureMime && !(signatureMime === "image/heic" && declaredMime === "image/heif")) {
+      // Prefer the binary signature; Android providers sometimes set the wrong
+      // or generic MIME type for a perfectly valid photo.
     }
 
-    const decoded = await decodeImageFile(file);
+    if (mime === "image/gif") {
+      if (!signatureMime) throw new Error("امضای فایل GIF معتبر نیست.");
+      if (file.size > 2.5 * 1024 * 1024) {
+        throw new Error("برای حفظ انیمیشن GIF، حجم آن باید کمتر از ۲٫۵ مگابایت باشد.");
+      }
+      return { file: makeOriginalImageFile(file, mime), label: "GIF متحرک، بدون تغییر" };
+    }
+
+    if (mime === "image/heic" || mime === "image/heif") {
+      throw new Error("این فایل HEIC/HEIF است و مرورگر فعلی نمی‌تواند آن را به‌صورت مطمئن تبدیل کند. از گالری گوشی نسخه JPG انتخاب کنید.");
+    }
+
+    // Small, signature-verified images do not need Canvas at all. This is
+    // especially important for Android gallery files around 100–500 KB.
+    // Uploading the original also preserves their original quality.
+    if (signatureMime && file.size <= 1024 * 1024) {
+      return { file: makeOriginalImageFile(file, mime), label: "عکس کوچک؛ بدون تبدیل اضافی" };
+    }
+
+    let decoded;
+    try {
+      decoded = await decodeImageFile(file);
+    } catch (error) {
+      // If a valid small/medium photo cannot be decoded by a mobile Canvas,
+      // upload the verified original rather than rejecting a usable picture.
+      if (signatureMime && file.size <= 4 * 1024 * 1024) {
+        return {
+          file: makeOriginalImageFile(file, mime),
+          label: "نسخه اصلی؛ فشرده‌سازی در این مرورگر پشتیبانی نشد"
+        };
+      }
+      throw error;
+    }
+
     const source = decoded.image;
     try {
       const width = source.width || source.naturalWidth;
@@ -399,21 +482,22 @@
       canvas.height = Math.max(1, Math.round(height * scale));
 
       const ctx = canvas.getContext("2d", { alpha: true });
-      if (!ctx) throw new Error("امکان پردازش تصویر در این مرورگر وجود ندارد.");
+      if (!ctx) {
+        if (signatureMime && file.size <= 4 * 1024 * 1024) {
+          return { file: makeOriginalImageFile(file, mime), label: "نسخه اصلی؛ Canvas در این مرورگر در دسترس نبود" };
+        }
+        throw new Error("امکان پردازش تصویر در این مرورگر وجود ندارد.");
+      }
       ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
 
-      // Prefer WebP. Some browsers silently return PNG when WebP encoding is unavailable,
-      // so always inspect blob.type instead of trusting the requested MIME type.
       let blob = await canvasBlob(canvas, "image/webp", 0.82);
       if (blob.type === "image/webp" && blob.size <= 4 * 1024 * 1024) {
         return makeOptimizedFile(blob, file);
       }
-
       if (blob.type === "image/png" && blob.size <= 4 * 1024 * 1024) {
         return makeOptimizedFile(blob, file);
       }
 
-      // JPEG is the compatibility fallback. Flatten transparency onto white first.
       const jpegCanvas = document.createElement("canvas");
       jpegCanvas.width = canvas.width;
       jpegCanvas.height = canvas.height;
@@ -428,9 +512,20 @@
         blob = await canvasBlob(jpegCanvas, "image/jpeg", 0.66);
       }
       if (blob.type !== "image/jpeg" || blob.size > 4 * 1024 * 1024) {
+        if (signatureMime && file.size <= 4 * 1024 * 1024) {
+          return { file: makeOriginalImageFile(file, mime), label: "نسخه اصلی؛ خروجی فشرده در دسترس نبود" };
+        }
         throw new Error("پس از فشرده‌سازی، عکس هنوز بزرگ است. تصویر دیگری با کیفیت/ابعاد کمتر انتخاب کنید.");
       }
       return makeOptimizedFile(blob, file);
+    } catch (error) {
+      if (signatureMime && file.size <= 4 * 1024 * 1024) {
+        return {
+          file: makeOriginalImageFile(file, mime),
+          label: "نسخه اصلی؛ پردازش تصویر با خطا مواجه شد"
+        };
+      }
+      throw error;
     } finally {
       decoded.release();
     }
