@@ -285,24 +285,42 @@
   }
 
   async function decodeImageFile(file) {
+    // The returned handle owns the decoded image until drawImage has finished.
+    // Previously the fallback object URL was revoked before the caller drew the image,
+    // which broke even ordinary JPEG files on browsers where createImageBitmap failed.
     if (typeof createImageBitmap === "function") {
-      try { return await createImageBitmap(file); } catch { /* Try HTMLImageElement fallback. */ }
+      try {
+        const bitmap = await createImageBitmap(file);
+        return {
+          image: bitmap,
+          release() { if (typeof bitmap.close === "function") bitmap.close(); }
+        };
+      } catch {
+        // Fall back to an HTMLImageElement while retaining its object URL.
+      }
     }
 
     const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.decoding = "async";
     try {
-      const image = new Image();
-      image.decoding = "async";
       image.src = objectUrl;
       await new Promise((resolve, reject) => {
         image.onload = resolve;
-        image.onerror = () => reject(new Error(
-          "این مرورگر نتوانست تصویر را باز کند. عکس HEIC/HEIF را به JPG یا PNG تبدیل و دوباره انتخاب کنید."
-        ));
+        image.onerror = () => reject(new Error("تصویر در مرورگر قابل خواندن نیست."));
       });
-      return image;
-    } finally {
+      return {
+        image,
+        release() { URL.revokeObjectURL(objectUrl); }
+      };
+    } catch (error) {
       URL.revokeObjectURL(objectUrl);
+      const mime = detectedMime(file);
+      if (mime === "image/heic" || mime === "image/heif" ||
+          /\\.(heic|heif)$/i.test(String(file.name || ""))) {
+        throw new Error("مرورگر این فرمت HEIC/HEIF را پشتیبانی نمی‌کند. عکس را از گالری گوشی به‌صورت JPG یا PNG خروجی بگیرید.");
+      }
+      throw new Error("مرورگر نتوانست تصویر را بخواند. فایل را دوباره از گالری انتخاب کنید یا نسخه JPG/PNG آن را امتحان کنید.");
     }
   }
 
@@ -332,7 +350,8 @@
       return { file, label: "GIF متحرک بدون تغییر" };
     }
 
-    const source = await decodeImageFile(file);
+    const decoded = await decodeImageFile(file);
+    const source = decoded.image;
     try {
       const width = source.width || source.naturalWidth;
       const height = source.height || source.naturalHeight;
@@ -378,7 +397,7 @@
       }
       return makeOptimizedFile(blob, file);
     } finally {
-      if (typeof source.close === "function") source.close();
+      decoded.release();
     }
   }
 
