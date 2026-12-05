@@ -6,21 +6,28 @@ const supabase = ready ? createClient(config.supabaseUrl, config.supabaseAnonKey
 
 const setText = (selector, value) => document.querySelectorAll(selector).forEach(el => { el.textContent = value || ""; });
 const normalizePhone = value => String(value || "").replace(/[^+\d]/g, "");
+const safeHttpUrl = value => {
+  try {
+    const url = new URL(String(value || "").trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+  } catch { return ""; }
+};
 
 function applyProfile(profile = {}) {
   const name = profile.name || config.name || "گلشیفته لبافی";
   const tagline = profile.tagline || config.tagline || "آرایشگر و استایلیست مو";
   const bio = profile.bio || config.bio || "";
   const phone = profile.phone || config.phone || "";
-  const instagram = profile.instagram || config.instagram || "";
-  const threads = profile.threads || config.threads || "";
+  const instagram = safeHttpUrl(profile.instagram || config.instagram || "");
+  const threads = safeHttpUrl(profile.threads || config.threads || "");
   setText("[data-name]", name);
   setText("[data-tagline]", tagline);
   setText("[data-bio]", bio);
   setText("[data-phone]", phone);
   document.querySelectorAll("[data-phone-link]").forEach(el => el.href = "tel:" + normalizePhone(phone));
-  document.querySelectorAll('a[href*="instagram.com/golshifteh.labafi.hairstylist"]').forEach(el => {
+  document.querySelectorAll("[data-instagram-link]").forEach(el => {
     if (instagram) el.href = instagram;
+    else el.hidden = true;
   });
   const threadsLink = document.getElementById("threadsContact");
   if (threadsLink) {
@@ -43,14 +50,16 @@ function renderGallery(items) {
     empty.append(icon, heading, text, link); grid.append(empty); return;
   }
   items.forEach(item => {
+    const mediaUrl = safeHttpUrl(item.media_url);
+    if (!mediaUrl) return;
     const card = document.createElement("article"); card.className = "gallery-item";
     const media = document.createElement("div"); media.className = "gallery-media";
     if (item.media_type === "image") {
-      const img = document.createElement("img"); img.src = item.media_url; img.alt = item.title || "نمونه‌کار گلشیفته لبافی"; img.loading = "lazy"; media.append(img);
+      const img = document.createElement("img"); img.src = mediaUrl; img.alt = item.title || "نمونه‌کار گلشیفته لبافی"; img.loading = "lazy"; media.append(img);
     } else if (item.media_type === "video") {
-      const video = document.createElement("video"); video.src = item.media_url; video.controls = true; video.preload = "metadata"; video.playsInline = true; media.append(video);
+      const video = document.createElement("video"); video.src = mediaUrl; video.controls = true; video.preload = "metadata"; video.playsInline = true; media.append(video);
     } else {
-      const link = document.createElement("a"); link.href = item.media_url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.className = "gallery-link-tile";
+      const link = document.createElement("a"); link.href = mediaUrl; link.target = "_blank"; link.rel = "noopener noreferrer"; link.className = "gallery-link-tile";
       link.innerHTML = '<i class="fa-solid fa-arrow-up-right-from-square"></i><span>مشاهده محتوا</span>'; media.append(link);
     }
     const meta = document.createElement("div"); meta.className = "gallery-meta";
