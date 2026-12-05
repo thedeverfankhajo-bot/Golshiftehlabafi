@@ -1,16 +1,18 @@
 (() => {
   "use strict";
+
   const OWNER = "thedeverfankhajo-bot";
   const REPO = "Golshiftehlabafi";
   const BRANCH = "main";
   const DATA_PATH = "data/site.json";
   const API = "https://api.github.com";
   const $ = id => document.getElementById(id);
+
   let token = "";
   let siteData = null;
   let dataSha = "";
-  let toastTimer = 0;
   let busy = false;
+  let toastTimer = 0;
   let previewUrl = "";
 
   const DEFAULT_PROFILE = {
@@ -26,16 +28,18 @@
   };
 
   function toast(message, error = false) {
-    const el = $("toast");
-    el.textContent = message;
-    el.className = "toast show" + (error ? " error" : "");
+    const node = $("toast");
+    node.textContent = message;
+    node.className = "toast show" + (error ? " error" : "");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.className = "toast"; }, 6000);
+    toastTimer = setTimeout(() => { node.className = "toast"; }, 6500);
   }
+
   function setLoginMessage(message, error = false) {
     $("loginNotice").textContent = message;
     $("loginNotice").classList.toggle("error-text", error);
   }
+
   function setProgress(percent, label) {
     const value = Math.max(0, Math.min(100, Number(percent) || 0));
     $("uploadProgressWrap").hidden = false;
@@ -43,44 +47,57 @@
     $("uploadProgressPercent").textContent = value.toLocaleString("fa-IR") + "٪";
     $("uploadProgressLabel").textContent = label;
   }
+
   function hideProgress() {
     $("uploadProgressWrap").hidden = true;
     $("uploadProgress").value = 0;
   }
+
   function safeUrl(value) {
     try {
       const url = new URL(String(value || "").trim());
-      return ["https:", "http:"].includes(url.protocol) ? url.href : "";
-    } catch { return ""; }
+      return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+    } catch {
+      return "";
+    }
   }
+
+  function apiPath(path) {
+    return path.split("/").map(encodeURIComponent).join("/");
+  }
+
   function encodeBase64Bytes(bytes) {
     let binary = "";
-    const chunk = 0x4000;
-    for (let i = 0; i < bytes.length; i += chunk) {
-      binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + chunk, bytes.length)));
+    const chunkSize = 0x4000;
+    for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
     }
     return btoa(binary);
   }
+
   function encodeTextBase64(value) {
     return encodeBase64Bytes(new TextEncoder().encode(value));
   }
+
   function decodeBase64Text(value) {
     const binary = atob(String(value || "").replace(/\s/g, ""));
     const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
     return new TextDecoder().decode(bytes);
   }
-  function apiPath(path) {
-    return path.split("/").map(encodeURIComponent).join("/");
+
+  function apiError(status, message) {
+    const errors = {
+      401: "توکن نامعتبر یا منقضی شده است. یک توکن جدید بسازید.",
+      403: "دسترسی نوشتن وجود ندارد یا محدودیت درخواست GitHub فعال شده است. مجوز Contents: Read and write را بررسی کنید.",
+      404: "مخزن یا فایل پیدا نشد. دسترسی توکن به مخزن Golshiftehlabafi را بررسی کنید.",
+      409: "محتوای مخزن هم‌زمان تغییر کرده است. تازه‌سازی کنید و دوباره تلاش کنید.",
+      413: "درخواست برای GitHub بیش از حد بزرگ است. حجم فایل را کاهش دهید.",
+      422: "GitHub فایل را نپذیرفت. ممکن است مسیر تکراری، داده نامعتبر یا محدودیت اندازه باشد.",
+      429: "محدودیت موقت درخواست GitHub فعال شده است. کمی بعد دوباره تلاش کنید."
+    };
+    return errors[status] || message || ("خطای GitHub با کد " + status);
   }
-  function explainApiError(status, message) {
-    if (status === 401) return "توکن نامعتبر یا منقضی شده است. یک توکن جدید بسازید.";
-    if (status === 403) return "دسترسی کافی نیست یا محدودیت درخواست GitHub فعال شده است. مجوز Contents: Read and write را بررسی کنید.";
-    if (status === 404) return "مخزن یا فایل پیدا نشد. مطمئن شوید توکن به همین مخزن دسترسی دارد.";
-    if (status === 409 || status === 422) return "محتوای مخزن هم‌زمان تغییر کرده یا مسیر فایل تکراری است. تازه‌سازی کنید و دوباره تلاش کنید.";
-    if (status === 413) return "فایل برای ارسال به GitHub بزرگ است. عکس را کوچک‌تر یا ویدیو را فشرده کنید.";
-    if (status === 429) return "محدودیت موقت درخواست GitHub؛ کمی بعد دوباره تلاش کنید.";
-    return message || ("خطای GitHub با کد " + status);
-  }
+
   async function github(path, options = {}) {
     let response;
     try {
@@ -94,204 +111,419 @@
           ...(options.headers || {})
         }
       });
-    } catch (error) {
-      throw new Error("ارتباط با GitHub برقرار نشد. اینترنت، VPN یا مسدودبودن api.github.com را بررسی کنید.");
+    } catch {
+      throw new Error("ارتباط با api.github.com برقرار نشد. اینترنت، VPN یا محدودیت شبکه را بررسی کنید.");
     }
+
     let payload = {};
-    try { payload = await response.json(); } catch { /* پاسخ بدون JSON */ }
-    if (!response.ok) throw new Error(explainApiError(response.status, payload.message));
+    try { payload = await response.json(); } catch { /* پاسخ بدون بدنه JSON */ }
+    if (!response.ok) {
+      const error = new Error(apiError(response.status, payload.message));
+      error.status = response.status;
+      throw error;
+    }
     return payload;
   }
+
+  // XHR is used only for media upload because fetch does not expose upload progress.
+  function githubUpload(path, payload, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", API + path, true);
+      xhr.timeout = 120000;
+      xhr.setRequestHeader("Accept", "application/vnd.github+json");
+      xhr.setRequestHeader("Authorization", "Bearer " + token);
+      xhr.setRequestHeader("X-GitHub-Api-Version", "2022-11-28");
+      xhr.setRequestHeader("Content-Type", "application/json");
+
+      xhr.upload.addEventListener("progress", event => {
+        if (event.lengthComputable && typeof onProgress === "function") {
+          onProgress(event.loaded / event.total);
+        }
+      });
+
+      xhr.onload = () => {
+        let response = {};
+        try { response = JSON.parse(xhr.responseText || "{}"); } catch { /* پاسخ غیر JSON */ }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(response);
+          return;
+        }
+        const error = new Error(apiError(xhr.status, response.message));
+        error.status = xhr.status;
+        reject(error);
+      };
+      xhr.onerror = () => reject(new Error("ارتباط هنگام آپلود قطع شد. اتصال اینترنت را بررسی کنید."));
+      xhr.ontimeout = () => reject(new Error("زمان آپلود تمام شد. فایل کوچک‌تر یا اتصال پایدارتر را امتحان کنید."));
+      xhr.onabort = () => reject(new Error("آپلود لغو شد."));
+      xhr.send(JSON.stringify(payload));
+    });
+  }
+
   async function getFile(path) {
     return github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(path) + "?ref=" + BRANCH);
   }
-  async function readSiteData() {
-    const payload = await getFile(DATA_PATH);
-    if (!payload || !payload.sha || typeof payload.content !== "string") {
-      throw new Error("فایل data/site.json خالی یا غیرقابل خواندن است.");
-    }
-    const parsed = JSON.parse(decodeBase64Text(payload.content));
+
+  function normalizeSiteData(parsed, sha) {
     if (!parsed || typeof parsed !== "object" || !parsed.profile || !Array.isArray(parsed.items)) {
-      throw new Error("ساختار فایل داده سایت معتبر نیست.");
+      throw new Error("ساختار فایل data/site.json معتبر نیست.");
     }
     parsed.profile = { ...DEFAULT_PROFILE, ...parsed.profile };
+    parsed.items = parsed.items.filter(item => item && typeof item === "object" && typeof item.id === "string");
     siteData = parsed;
-    dataSha = payload.sha;
+    dataSha = sha;
     return siteData;
   }
+
+  async function readSiteData() {
+    const payload = await getFile(DATA_PATH);
+    if (!payload?.sha || typeof payload.content !== "string" || !payload.content.trim()) {
+      throw new Error("فایل data/site.json خالی یا غیرقابل خواندن است.");
+    }
+    return normalizeSiteData(JSON.parse(decodeBase64Text(payload.content)), payload.sha);
+  }
+
+  function conflictError() {
+    const error = new Error("فایل سایت در یک نشست دیگر تغییر کرده است. اطلاعات تازه بارگیری شد؛ تغییر موردنظر را دوباره اعمال کنید.");
+    error.code = "CONFLICT";
+    return error;
+  }
+
+  function adoptLatest(payload) {
+    const latest = JSON.parse(decodeBase64Text(payload.content || ""));
+    normalizeSiteData(latest, payload.sha);
+    if (!$("dashboard").hidden) {
+      fillProfile();
+      renderItems();
+    }
+  }
+
   async function writeSiteData(message) {
     const current = await getFile(DATA_PATH);
+
     if (dataSha && current.sha !== dataSha) {
-      const latest = JSON.parse(decodeBase64Text(current.content || ""));
-      siteData = { ...latest, profile: { ...DEFAULT_PROFILE, ...(latest.profile || {}) }, items: Array.isArray(latest.items) ? latest.items : [] };
-      dataSha = current.sha;
-      throw new Error("فایل سایت در یک نشست دیگر تغییر کرده است. تازه‌سازی کنید و تغییر را دوباره اعمال کنید.");
+      adoptLatest(current);
+      throw conflictError();
     }
-    const content = encodeTextBase64(JSON.stringify(siteData, null, 2) + "\n");
-    const result = await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(DATA_PATH), {
-      method: "PUT",
-      body: JSON.stringify({
-        message,
-        content,
-        branch: BRANCH,
-        sha: current.sha
-      })
-    });
-    if (!result.content?.sha) throw new Error("GitHub تغییرات را تأیید نکرد؛ فایل داده را دوباره بررسی کنید.");
-    dataSha = result.content.sha;
-    return result;
+
+    const desiredText = JSON.stringify(siteData, null, 2) + "\n";
+    const body = {
+      message,
+      content: encodeTextBase64(desiredText),
+      branch: BRANCH,
+      sha: current.sha
+    };
+
+    try {
+      const result = await github(
+        "/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(DATA_PATH),
+        { method: "PUT", body: JSON.stringify(body) }
+      );
+      if (!result.content?.sha) throw new Error("GitHub تغییرات را تأیید نکرد.");
+      dataSha = result.content.sha;
+      return result;
+    } catch (writeError) {
+      // A network interruption can happen after GitHub has committed the update.
+      // Read the file back before reporting failure or deleting the uploaded media.
+      let latest;
+      try {
+        latest = await getFile(DATA_PATH);
+        const latestText = decodeBase64Text(latest.content || "");
+        if (latestText === desiredText) {
+          dataSha = latest.sha;
+          return { content: { sha: latest.sha }, verifiedAfterRetry: true };
+        }
+        if (latest.sha !== current.sha) {
+          adoptLatest(latest);
+          throw conflictError();
+        }
+      } catch (verifyError) {
+        if (verifyError?.code === "CONFLICT") throw verifyError;
+        // The original write error is more useful if the verification read also failed.
+      }
+      throw writeError;
+    }
+  }
+
+  function extensionOf(file) {
+    return (String(file?.name || "").split(".").pop() || "").toLowerCase();
   }
 
   function detectedMime(file) {
-    if (file.type) return file.type.toLowerCase();
-    const ext = (file.name.split(".").pop() || "").toLowerCase();
-    const byExt = {
-      jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
-      gif: "image/gif", avif: "image/avif", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime"
+    const declared = String(file?.type || "").toLowerCase().trim();
+    const generic = !declared || declared === "application/octet-stream" ||
+      declared === "binary/octet-stream" || declared === "application/x-unknown";
+    if (!generic) return declared;
+
+    const byExtension = {
+      jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+      webp: "image/webp", gif: "image/gif", avif: "image/avif",
+      heic: "image/heic", heif: "image/heif",
+      mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm",
+      mov: "video/quicktime"
     };
-    return byExt[ext] || "";
+    return byExtension[extensionOf(file)] || declared;
   }
-  async function imageBitmapFromFile(file) {
-    if ("createImageBitmap" in window) {
-      try { return await createImageBitmap(file); } catch { /* fallback to Image element */ }
+
+  async function hasFileSignature(file, type) {
+    const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    if (type === "gif") {
+      const header = new TextDecoder().decode(bytes.slice(0, 6));
+      return header === "GIF87a" || header === "GIF89a";
     }
-    const url = URL.createObjectURL(file);
-    try {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = url;
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = () => reject(new Error("مرورگر نتوانست این عکس را بخواند. فایل را به JPG یا PNG تبدیل کنید."));
-      });
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("امکان آماده‌سازی تصویر در این مرورگر وجود ندارد.");
-      ctx.drawImage(img, 0, 0);
-      return canvas;
-    } finally { URL.revokeObjectURL(url); }
+    if (type === "webm") return bytes.length >= 4 && bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3;
+    if (type === "mp4" || type === "mov") {
+      return bytes.length >= 8 && new TextDecoder().decode(bytes.slice(4, 8)) === "ftyp";
+    }
+    return true;
   }
-  async function blobFromCanvas(canvas, type, quality) {
+
+  async function decodeImageFile(file) {
+    if (typeof createImageBitmap === "function") {
+      try { return await createImageBitmap(file); } catch { /* Try HTMLImageElement fallback. */ }
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.decoding = "async";
+      image.src = objectUrl;
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error(
+          "این مرورگر نتوانست تصویر را باز کند. عکس HEIC/HEIF را به JPG یا PNG تبدیل و دوباره انتخاب کنید."
+        ));
+      });
+      return image;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  function canvasBlob(canvas, mime, quality) {
     return new Promise((resolve, reject) => {
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("تبدیل تصویر ناموفق بود.")), type, quality);
+      canvas.toBlob(
+        blob => blob ? resolve(blob) : reject(new Error("تبدیل تصویر ناموفق بود.")),
+        mime,
+        quality
+      );
     });
   }
+
   async function prepareImage(file) {
     const mime = detectedMime(file);
-    const isImage = mime.startsWith("image/") || (!mime && /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(file.name));
-    if (!isImage) throw new Error("فایل انتخاب‌شده تصویر نیست.");
-    if (file.size > 30 * 1024 * 1024) throw new Error("حجم عکس اصلی بیشتر از ۳۰ مگابایت است.");
+    if (!mime.startsWith("image/")) {
+      throw new Error("نوع فایل عکس تشخیص داده نشد. یک فایل JPG، PNG، WebP یا GIF انتخاب کنید.");
+    }
+    if (!file.size) throw new Error("فایل عکس خالی است.");
+    if (file.size > 40 * 1024 * 1024) throw new Error("حجم عکس اصلی بیشتر از ۴۰ مگابایت است.");
+
     if (mime === "image/gif") {
-      if (file.size > 3 * 1024 * 1024) throw new Error("برای حفظ انیمیشن GIF، حجم آن باید کمتر از ۳ مگابایت باشد.");
-      return { file, label: "GIF بدون تغییر" };
+      if (!(await hasFileSignature(file, "gif"))) throw new Error("فایل GIF معتبر نیست.");
+      if (file.size > 2.5 * 1024 * 1024) {
+        throw new Error("برای حفظ انیمیشن GIF، حجم آن باید کمتر از ۲٫۵ مگابایت باشد؛ عکس را به JPG/WebP تبدیل کنید.");
+      }
+      return { file, label: "GIF متحرک بدون تغییر" };
     }
-    const source = await imageBitmapFromFile(file);
-    const width = source.width || source.naturalWidth;
-    const height = source.height || source.naturalHeight;
-    if (!width || !height) throw new Error("ابعاد تصویر قابل خواندن نیست.");
-    const maxSide = 2000;
-    const scale = Math.min(1, maxSide / Math.max(width, height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const ctx = canvas.getContext("2d", { alpha: true });
-    if (!ctx) throw new Error("امکان پردازش تصویر وجود ندارد.");
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-    if (typeof source.close === "function") source.close();
-    let blob;
-    try { blob = await blobFromCanvas(canvas, "image/webp", 0.84); }
-    catch { blob = await blobFromCanvas(canvas, "image/jpeg", 0.84); }
-    if (blob.size > 4 * 1024 * 1024) {
-      blob = await blobFromCanvas(canvas, "image/webp", 0.70);
+
+    const source = await decodeImageFile(file);
+    try {
+      const width = source.width || source.naturalWidth;
+      const height = source.height || source.naturalHeight;
+      if (!width || !height) throw new Error("ابعاد تصویر قابل خواندن نیست.");
+
+      const maxSide = 1920;
+      const scale = Math.min(1, maxSide / Math.max(width, height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+
+      const ctx = canvas.getContext("2d", { alpha: true });
+      if (!ctx) throw new Error("امکان پردازش تصویر در این مرورگر وجود ندارد.");
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+      // Prefer WebP. Some browsers silently return PNG when WebP encoding is unavailable,
+      // so always inspect blob.type instead of trusting the requested MIME type.
+      let blob = await canvasBlob(canvas, "image/webp", 0.82);
+      if (blob.type === "image/webp" && blob.size <= 4 * 1024 * 1024) {
+        return makeOptimizedFile(blob, file);
+      }
+
+      if (blob.type === "image/png" && blob.size <= 4 * 1024 * 1024) {
+        return makeOptimizedFile(blob, file);
+      }
+
+      // JPEG is the compatibility fallback. Flatten transparency onto white first.
+      const jpegCanvas = document.createElement("canvas");
+      jpegCanvas.width = canvas.width;
+      jpegCanvas.height = canvas.height;
+      const jpegContext = jpegCanvas.getContext("2d", { alpha: false });
+      if (!jpegContext) throw new Error("امکان آماده‌سازی نسخه JPG وجود ندارد.");
+      jpegContext.fillStyle = "#ffffff";
+      jpegContext.fillRect(0, 0, jpegCanvas.width, jpegCanvas.height);
+      jpegContext.drawImage(canvas, 0, 0);
+
+      blob = await canvasBlob(jpegCanvas, "image/jpeg", 0.78);
+      if (blob.type !== "image/jpeg" || blob.size > 4 * 1024 * 1024) {
+        blob = await canvasBlob(jpegCanvas, "image/jpeg", 0.66);
+      }
+      if (blob.type !== "image/jpeg" || blob.size > 4 * 1024 * 1024) {
+        throw new Error("پس از فشرده‌سازی، عکس هنوز بزرگ است. تصویر دیگری با کیفیت/ابعاد کمتر انتخاب کنید.");
+      }
+      return makeOptimizedFile(blob, file);
+    } finally {
+      if (typeof source.close === "function") source.close();
     }
-    if (blob.size > 4 * 1024 * 1024) throw new Error("بعد از فشرده‌سازی هم عکس بزرگ است؛ لطفاً عکس دیگری انتخاب کنید.");
-    const ext = blob.type === "image/webp" ? "webp" : "jpg";
-    const cleanName = (file.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N}-]+/gu, "-").slice(0, 45) || "portfolio");
-    const optimized = new File([blob], cleanName + "." + ext, { type: blob.type, lastModified: Date.now() });
-    return { file: optimized, label: "بهینه‌شده " + Math.round((1 - blob.size / Math.max(1, file.size)) * 100) + "٪" };
   }
-  function randomId() {
-    return "item-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+
+  function makeOptimizedFile(blob, original) {
+    const mime = blob.type;
+    const extension = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : "jpg";
+    const name = String(original.name || "portfolio")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 45) || "portfolio";
+    const file = new File([blob], name + "." + extension, { type: mime, lastModified: Date.now() });
+    const reduction = Math.max(0, Math.round((1 - file.size / Math.max(1, original.size)) * 100));
+    return { file, label: reduction + "٪ کاهش حجم" };
   }
+
+  function secureId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+  }
+
+  function formatSize(bytes) {
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  async function deleteRepoFile(path) {
+    if (!/^uploads\/[\w.-]+\.(?:jpg|jpeg|png|webp|gif|avif|mp4|webm|mov)$/i.test(String(path || ""))) return;
+    let file;
+    try { file = await getFile(path); }
+    catch (error) {
+      if (error.status === 404) return; // It was already removed.
+      throw error;
+    }
+    await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(path), {
+      method: "DELETE",
+      body: JSON.stringify({
+        message: "Remove unused portfolio media",
+        sha: file.sha,
+        branch: BRANCH
+      })
+    });
+  }
+
   async function commitMedia(file, type) {
     let uploadFile = file;
+
     if (type === "image") {
-      setProgress(5, "در حال بهینه‌سازی تصویر...");
+      setProgress(3, "در حال آماده‌سازی و فشرده‌سازی عکس...");
       const optimized = await prepareImage(file);
       uploadFile = optimized.file;
-      $("selectedFileInfo").textContent = formatSize(file.size) + " ← " + formatSize(uploadFile.size) + " · " + optimized.label;
+      $("selectedFileInfo").textContent =
+        formatSize(file.size) + " ← " + formatSize(uploadFile.size) + " · " + optimized.label;
     } else {
       const mime = detectedMime(file);
-      const allowed = new Set(["video/mp4", "video/webm", "video/quicktime"]);
-      if (!allowed.has(mime)) throw new Error("فرمت ویدیو پشتیبانی نمی‌شود. از MP4، WebM یا MOV استفاده کنید.");
-      if (file.size > 12 * 1024 * 1024) throw new Error("حجم ویدیو باید کمتر از ۱۲ مگابایت باشد.");
-      if (!file.size) throw new Error("فایل انتخاب‌شده خالی است.");
+      const kindByMime = {
+        "video/mp4": "mp4",
+        "video/webm": "webm",
+        "video/quicktime": "mov"
+      };
+      const kind = kindByMime[mime];
+      if (!kind) {
+        throw new Error("فرمت ویدیو پشتیبانی نمی‌شود. از MP4، WebM یا MOV استفاده کنید.");
+      }
+      if (!file.size) throw new Error("فایل ویدیو خالی است.");
+      if (file.size > 10 * 1024 * 1024) throw new Error("حجم ویدیو باید کمتر از ۱۰ مگابایت باشد.");
+      if (!(await hasFileSignature(file, kind === "mov" ? "mov" : kind))) {
+        throw new Error("ساختار فایل ویدیو معتبر نیست. فایل اصلی MP4، WebM یا MOV را انتخاب کنید.");
+      }
     }
+
     const mime = detectedMime(uploadFile);
     const extensions = {
       "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
       "image/gif": "gif", "image/avif": "avif",
       "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov"
     };
-    const ext = extensions[mime];
-    if (!ext) throw new Error("نوع فایل قابل ارسال به مخزن نیست.");
-    const clean = (uploadFile.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 45) || "portfolio");
-    const path = "uploads/" + randomId() + "-" + clean + "." + ext;
+    const extension = extensions[mime];
+    if (!extension) throw new Error("نوع فایل نهایی قابل ارسال به مخزن نیست.");
+    if (uploadFile.size > 4 * 1024 * 1024 && type === "image" && mime !== "image/gif") {
+      throw new Error("حجم عکس آماده‌شده از ۴ مگابایت بیشتر است.");
+    }
+    if (uploadFile.size > 10 * 1024 * 1024) {
+      throw new Error("حجم فایل آماده‌شده از ۱۰ مگابایت بیشتر است.");
+    }
+
+    const clean = String(uploadFile.name || "portfolio")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 45) || "portfolio";
+    const path = "uploads/" + secureId() + "-" + clean + "." + extension;
     const bytes = new Uint8Array(await uploadFile.arrayBuffer());
     if (!bytes.length) throw new Error("فایل انتخاب‌شده خالی است.");
-    if (bytes.length > 12 * 1024 * 1024) throw new Error("فایل آماده‌شده از حد مجاز ۱۲ مگابایت بیشتر است.");
-    setProgress(25, "در حال ارسال فایل به GitHub...");
-    const result = await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(path), {
-      method: "PUT",
-      body: JSON.stringify({
-        message: "Add portfolio media: " + clean,
-        content: encodeBase64Bytes(bytes),
-        branch: BRANCH
-      })
-    });
-    if (!result.content?.path) throw new Error("فایل در مخزن ایجاد نشد.");
-    setProgress(100, "فایل با موفقیت در مخزن ذخیره شد.");
-    return path;
+
+    const body = {
+      message: "Add portfolio media: " + clean,
+      content: encodeBase64Bytes(bytes),
+      branch: BRANCH
+    };
+
+    setProgress(10, "فایل آماده شد؛ در حال اتصال به GitHub...");
+    try {
+      const result = await githubUpload(
+        "/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(path),
+        body,
+        fraction => setProgress(10 + fraction * 85, "در حال آپلود فایل به GitHub...")
+      );
+      if (!result.content?.path) throw new Error("GitHub ایجاد فایل را تأیید نکرد.");
+      setProgress(100, "آپلود کامل شد؛ در حال ثبت نمونه‌کار...");
+      return path;
+    } catch (error) {
+      // A connection can drop after GitHub has accepted the PUT. Check whether
+      // the unique path exists and remove it so failed uploads do not litter the repo.
+      try { await deleteRepoFile(path); } catch { /* Best effort only. */ }
+      throw error;
+    }
   }
-  function formatSize(bytes) {
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
-    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-  }
-  async function deleteRepoFile(path) {
-    if (!/^uploads\/[\w.-]+\.(?:jpg|jpeg|png|webp|gif|avif|mp4|webm|mov)$/i.test(String(path || ""))) return;
-    const file = await getFile(path);
-    await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(path), {
-      method: "DELETE",
-      body: JSON.stringify({ message: "Remove unused portfolio media", sha: file.sha, branch: BRANCH })
-    });
-  }
+
   function setBusy(value) {
     busy = value;
-    document.querySelectorAll("[data-busy-disable]").forEach(button => { button.disabled = value; });
-    $("saveProfileButton").disabled = value;
-    $("saveItemButton").disabled = value;
-    $("refreshButton").disabled = value;
+    document.querySelectorAll(
+      "#profileForm input, #profileForm textarea, #profileForm button, " +
+      "#itemForm input, #itemForm textarea, #itemForm select, #itemForm button, " +
+      "#itemsList button, #refreshButton, #exportButton"
+    ).forEach(control => { control.disabled = value; });
+    $("logoutButton").disabled = false;
   }
+
   function fillProfile() {
-    const p = siteData.profile;
-    $("profileName").value = p.name || "";
-    $("profileTagline").value = p.tagline || "";
-    $("profileBio").value = p.bio || "";
-    $("profilePhone").value = p.phone || "";
-    $("profileInstagram").value = p.instagram || "";
-    $("profileThreads").value = p.threads || "";
-    $("profileServices").value = Array.isArray(p.services) ? p.services.join("\n") : "";
-    $("profileSeoTitle").value = p.seoTitle || "";
-    $("profileSeoDescription").value = p.seoDescription || "";
+    const profile = siteData.profile;
+    $("profileName").value = profile.name || "";
+    $("profileTagline").value = profile.tagline || "";
+    $("profileBio").value = profile.bio || "";
+    $("profilePhone").value = profile.phone || "";
+    $("profileInstagram").value = profile.instagram || "";
+    $("profileThreads").value = profile.threads || "";
+    $("profileServices").value = Array.isArray(profile.services) ? profile.services.join("\n") : "";
+    $("profileSeoTitle").value = profile.seoTitle || "";
+    $("profileSeoDescription").value = profile.seoDescription || "";
   }
+
   function updateStats() {
     const all = siteData.items;
     $("totalCount").textContent = all.length.toLocaleString("fa-IR");
-    $("publishedCount").textContent = all.filter(x => x.published).length.toLocaleString("fa-IR");
-    $("draftCount").textContent = all.filter(x => !x.published).length.toLocaleString("fa-IR");
+    $("publishedCount").textContent = all.filter(item => item.published === true).length.toLocaleString("fa-IR");
+    $("draftCount").textContent = all.filter(item => item.published !== true).length.toLocaleString("fa-IR");
   }
+
   function renderItems() {
     updateStats();
     const list = $("itemsList");
@@ -300,41 +532,52 @@
     const filtered = [...siteData.items]
       .sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0))
       .filter(item => [item.title, item.category, item.description].join(" ").toLocaleLowerCase().includes(search));
+
     if (!filtered.length) {
-      const p = document.createElement("p");
-      p.className = "muted empty-list";
-      p.textContent = search ? "موردی با این عبارت پیدا نشد." : "هنوز نمونه‌کاری اضافه نشده است.";
-      list.append(p);
+      const message = document.createElement("p");
+      message.className = "muted empty-list";
+      message.textContent = search ? "موردی با این عبارت پیدا نشد." : "هنوز نمونه‌کاری اضافه نشده است.";
+      list.append(message);
       return;
     }
+
     filtered.forEach(item => {
       const row = document.createElement("article");
       row.className = "item-row";
+
       const thumb = document.createElement("div");
       thumb.className = "item-thumb";
       if (item.type === "image" && /^uploads\/[\w.-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/i.test(item.src || "")) {
-        const img = document.createElement("img");
-        img.src = "./" + item.src;
-        img.alt = "";
-        img.loading = "lazy";
-        thumb.append(img);
+        const image = document.createElement("img");
+        image.src = "./" + item.src;
+        image.alt = "";
+        image.loading = "lazy";
+        thumb.append(image);
       } else {
         const icon = document.createElement("i");
-        icon.className = item.type === "video" ? "fa-solid fa-circle-play" : item.type === "link" ? "fa-solid fa-link" : "fa-regular fa-image";
+        icon.className = item.type === "video"
+          ? "fa-solid fa-circle-play"
+          : item.type === "link" ? "fa-solid fa-link" : "fa-regular fa-image";
         thumb.append(icon);
       }
+
       const info = document.createElement("div");
       info.className = "item-info";
       const title = document.createElement("strong");
       title.textContent = item.title || "بدون عنوان";
       const details = document.createElement("small");
-      details.textContent = [item.category || "بدون دسته‌بندی", item.type === "image" ? "تصویر" : item.type === "video" ? "ویدیو" : "لینک"].join(" · ");
+      details.textContent = [
+        item.category || "بدون دسته‌بندی",
+        item.type === "image" ? "تصویر" : item.type === "video" ? "ویدیو" : "لینک"
+      ].join(" · ");
       const status = document.createElement("span");
       status.className = "status " + (item.published ? "published" : "draft");
       status.textContent = item.published ? "منتشرشده" : "پیش‌نویس";
       info.append(title, details, status);
+
       const actions = document.createElement("div");
       actions.className = "item-actions";
+
       const edit = document.createElement("button");
       edit.className = "icon-btn";
       edit.type = "button";
@@ -342,13 +585,17 @@
       edit.setAttribute("aria-label", "ویرایش " + (item.title || "نمونه‌کار"));
       edit.innerHTML = '<i class="fa-solid fa-pen"></i>';
       edit.addEventListener("click", () => beginEdit(item.id));
+
       const publish = document.createElement("button");
       publish.className = "icon-btn";
       publish.type = "button";
       publish.title = item.published ? "انتقال به پیش‌نویس" : "انتشار";
       publish.setAttribute("aria-label", publish.title);
-      publish.innerHTML = item.published ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+      publish.innerHTML = item.published
+        ? '<i class="fa-solid fa-eye-slash"></i>'
+        : '<i class="fa-solid fa-eye"></i>';
       publish.addEventListener("click", () => togglePublish(item.id));
+
       const remove = document.createElement("button");
       remove.className = "icon-btn danger";
       remove.type = "button";
@@ -356,11 +603,13 @@
       remove.setAttribute("aria-label", "حذف نمونه‌کار");
       remove.innerHTML = '<i class="fa-solid fa-trash"></i>';
       remove.addEventListener("click", () => removeItem(item.id));
+
       actions.append(edit, publish, remove);
       row.append(thumb, info, actions);
       list.append(row);
     });
   }
+
   function releasePreview() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = "";
@@ -370,18 +619,26 @@
     $("selectedFileName").textContent = "فایلی انتخاب نشده";
     $("selectedFileInfo").textContent = "";
   }
+
   function showSelectedFile(file) {
     releasePreview();
     if (!file) return;
     $("uploadPreview").hidden = false;
     $("selectedFileName").textContent = file.name;
-    $("selectedFileInfo").textContent = formatSize(file.size) + " · " + (detectedMime(file) || "نوع ناشناخته");
+    $("selectedFileInfo").textContent =
+      formatSize(file.size) + " · " + (detectedMime(file) || "نوع ناشناخته");
+
     if (detectedMime(file).startsWith("image/")) {
       previewUrl = URL.createObjectURL(file);
       $("previewImage").src = previewUrl;
       $("previewImage").hidden = false;
+      $("previewImage").onerror = () => {
+        $("previewImage").hidden = true;
+        $("selectedFileInfo").textContent += " · پیش‌نمایش در این مرورگر پشتیبانی نمی‌شود، اما هنگام ذخیره بررسی خواهد شد.";
+      };
     }
   }
+
   function resetEditor() {
     $("itemForm").reset();
     $("itemId").value = "";
@@ -399,6 +656,7 @@
     releasePreview();
     hideProgress();
   }
+
   function beginEdit(id) {
     const item = siteData.items.find(entry => entry.id === id);
     if (!item) return;
@@ -411,6 +669,7 @@
     $("itemPublished").checked = Boolean(item.published);
     $("itemFile").value = "";
     $("itemUrl").value = item.type === "link" ? item.src : "";
+
     const isLink = item.type === "link";
     $("linkField").hidden = !isLink;
     $("uploadField").hidden = isLink;
@@ -421,37 +680,53 @@
     $("cancelEditButton").hidden = false;
     releasePreview();
     $("itemTitle").focus();
-    window.scrollTo({ top: $("itemForm").getBoundingClientRect().top + window.scrollY - 90, behavior: "smooth" });
+    window.scrollTo({
+      top: $("itemForm").getBoundingClientRect().top + window.scrollY - 90,
+      behavior: "smooth"
+    });
   }
+
   function updateTypeFields() {
     const isLink = $("itemType").value === "link";
     $("linkField").hidden = !isLink;
     $("uploadField").hidden = isLink;
     $("itemUrl").required = isLink;
-    const old = siteData?.items?.find(x => x.id === $("itemId").value);
-    $("itemFile").required = !isLink && !old?.src;
+
+    const old = siteData?.items?.find(item => item.id === $("itemId").value);
+    $("itemFile").required = !isLink && (!old?.src || old.type !== $("itemType").value);
+
     if (isLink) {
       $("itemFile").value = "";
       releasePreview();
     }
   }
+
   async function refreshAll() {
     await readSiteData();
     fillProfile();
     renderItems();
-    $("connectionStatus").textContent = "متصل به مخزن " + OWNER + "/" + REPO + " · شاخه " + BRANCH;
+    $("connectionStatus").textContent =
+      "متصل به مخزن " + OWNER + "/" + REPO + " · شاخه " + BRANCH;
   }
+
   async function connect(event) {
     event.preventDefault();
     const input = $("githubToken");
     const candidate = input.value.trim();
     if (!candidate) return;
+
     $("connectButton").disabled = true;
     $("connectButton").textContent = "در حال بررسی دسترسی...";
     token = candidate;
+
     try {
       const repoInfo = await github("/repos/" + OWNER + "/" + REPO);
-      if (repoInfo.full_name?.toLowerCase() !== (OWNER + "/" + REPO).toLowerCase()) throw new Error("مخزن مورد انتظار پیدا نشد.");
+      if (repoInfo.full_name?.toLowerCase() !== (OWNER + "/" + REPO).toLowerCase()) {
+        throw new Error("مخزن مورد انتظار پیدا نشد.");
+      }
+      if (repoInfo.permissions && repoInfo.permissions.push !== true) {
+        throw new Error("این توکن مجوز نوشتن ندارد. Contents: Read and write را فعال کنید.");
+      }
       await refreshAll();
       input.value = "";
       $("loginPanel").hidden = true;
@@ -465,9 +740,11 @@
       $("connectButton").innerHTML = '<i class="fa-solid fa-lock"></i> اتصال امن';
     }
   }
+
   async function saveProfile(event) {
     event.preventDefault();
     if (busy) return;
+
     const instagramInput = $("profileInstagram").value.trim();
     const threadsInput = $("profileThreads").value.trim();
     const instagram = safeUrl(instagramInput);
@@ -476,7 +753,7 @@
       toast("لینک شبکه اجتماعی معتبر نیست.", true);
       return;
     }
-    // Preserve unedited profile properties so the editor never silently drops SEO or other settings.
+
     siteData.profile = {
       ...siteData.profile,
       name: $("profileName").value.trim(),
@@ -485,39 +762,62 @@
       phone: $("profilePhone").value.trim(),
       instagram,
       threads,
-      services: $("profileServices").value.split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 12),
+      services: $("profileServices").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean).slice(0, 12),
       seoTitle: $("profileSeoTitle").value.trim(),
       seoDescription: $("profileSeoDescription").value.trim()
     };
+
     setBusy(true);
     try {
       await writeSiteData("Update website profile and contact links");
       toast("اطلاعات پروفایل ذخیره شد.");
-    } catch (error) { toast("ذخیره پروفایل ناموفق بود: " + error.message, true); }
-    finally { setBusy(false); }
+    } catch (error) {
+      if (error.code === "CONFLICT") fillProfile();
+      toast("ذخیره پروفایل انجام نشد: " + error.message, true);
+    } finally {
+      setBusy(false);
+    }
   }
+
+  async function cleanupUploaded(path) {
+    if (!path) return;
+    try { await deleteRepoFile(path); }
+    catch (error) { toast("فایل اضافه در مخزن باقی ماند و باید دستی پاک شود: " + path + " · " + error.message, true); }
+  }
+
   async function saveItem(event) {
     event.preventDefault();
     if (busy) return;
+
     const id = $("itemId").value;
-    const previous = siteData.items.find(entry => entry.id === id);
+    const previous = siteData.items.find(item => item.id === id);
     const type = $("itemType").value;
     const selectedFile = $("itemFile").files[0] || null;
     const title = $("itemTitle").value.trim();
-    if (!title) { toast("عنوان نمونه‌کار را وارد کنید.", true); return; }
+
+    if (!title) {
+      toast("عنوان نمونه‌کار را وارد کنید.", true);
+      return;
+    }
+
     const linkInput = $("itemUrl").value.trim();
     const link = safeUrl(linkInput);
     if (type === "link" && (!link || linkInput !== link)) {
       toast("لینک باید یک آدرس معتبر HTTP یا HTTPS باشد.", true);
       return;
     }
-    if (type !== "link" && !selectedFile && (!previous || previous.type !== type || !previous.src)) {
+
+    if (type !== "link" && !selectedFile &&
+        (!previous || previous.type !== type || !previous.src)) {
       toast("برای این نمونه‌کار یک فایل انتخاب کنید.", true);
       return;
     }
+
     const previousSrc = previous?.src || "";
+    const previousItems = siteData.items.slice();
     let uploadedPath = "";
     setBusy(true);
+
     try {
       let src = type === "link" ? link : previousSrc;
       if (selectedFile) {
@@ -525,8 +825,9 @@
         uploadedPath = await commitMedia(selectedFile, type);
         src = uploadedPath;
       }
+
       const record = {
-        id: previous?.id || randomId(),
+        id: previous?.id || secureId(),
         title,
         type,
         src,
@@ -537,78 +838,112 @@
         updatedAt: new Date().toISOString(),
         createdAt: previous?.createdAt || new Date().toISOString()
       };
+
       if (!src) throw new Error("نشانی رسانه خالی است.");
-      if (previous) siteData.items = siteData.items.map(entry => entry.id === id ? record : entry);
+      if (previous) siteData.items = siteData.items.map(item => item.id === id ? record : item);
       else siteData.items.push(record);
+
       try {
         await writeSiteData(previous ? "Update portfolio item" : "Add portfolio item");
       } catch (error) {
-        if (uploadedPath) {
-          try { await deleteRepoFile(uploadedPath); } catch { /* best-effort cleanup */ }
-        }
+        if (error.code !== "CONFLICT") siteData.items = previousItems;
+        if (uploadedPath) await cleanupUploaded(uploadedPath);
+        if (error.code === "CONFLICT") renderItems();
         throw error;
       }
-      if (selectedFile && previousSrc && previousSrc !== src && /^uploads\/[\w.-]+\./.test(previousSrc)) {
-        try {
-          const stillUsed = siteData.items.some(entry => entry.id !== record.id && entry.src === previousSrc);
-          if (!stillUsed) await deleteRepoFile(previousSrc);
-        } catch (error) { toast("نمونه‌کار ذخیره شد؛ پاک‌سازی فایل قبلی انجام نشد: " + error.message, true); }
+
+      // Remove the previous local media if its reference changed, including when
+      // converting an uploaded image/video entry into an external link.
+      if (previousSrc && previousSrc !== src &&
+          /^uploads\/[\w.-]+\.(?:jpg|jpeg|png|webp|gif|avif|mp4|webm|mov)$/i.test(previousSrc)) {
+        const stillUsed = siteData.items.some(item => item.src === previousSrc);
+        if (!stillUsed) {
+          try { await deleteRepoFile(previousSrc); }
+          catch (error) { toast("نمونه‌کار ذخیره شد؛ پاک‌سازی فایل قبلی انجام نشد: " + error.message, true); }
+        }
       }
+
       renderItems();
       resetEditor();
       toast(previous ? "نمونه‌کار ویرایش شد." : "نمونه‌کار اضافه شد.");
     } catch (error) {
-      toast("ذخیره نمونه‌کار انجام نشد: " + error.message, true);
+      toast("ذخیره نمونه‌کار ناموفق بود: " + error.message, true);
     } finally {
       setBusy(false);
-      if ($("uploadProgress").value === 100) setTimeout(hideProgress, 1400);
+      if (!$("uploadProgressWrap").hidden) setTimeout(hideProgress, 3000);
     }
   }
+
   async function togglePublish(id) {
     if (busy) return;
     const item = siteData.items.find(entry => entry.id === id);
     if (!item) return;
+
     const oldValue = item.published;
     item.published = !oldValue;
     setBusy(true);
+
     try {
       await writeSiteData(item.published ? "Publish portfolio item" : "Unpublish portfolio item");
       renderItems();
       toast(item.published ? "نمونه‌کار منتشر شد." : "نمونه‌کار به پیش‌نویس منتقل شد.");
     } catch (error) {
-      item.published = oldValue;
+      if (error.code === "CONFLICT") {
+        renderItems();
+      } else {
+        item.published = oldValue;
+        renderItems();
+      }
       toast("تغییر وضعیت انجام نشد: " + error.message, true);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
+
   async function removeItem(id) {
     if (busy) return;
     const item = siteData.items.find(entry => entry.id === id);
     if (!item || !confirm("این نمونه‌کار از سایت حذف شود؟")) return;
-    const previousItems = siteData.items;
-    siteData.items = previousItems.filter(entry => entry.id !== id);
+
+    const previousItems = siteData.items.slice();
+    siteData.items = siteData.items.filter(entry => entry.id !== id);
     setBusy(true);
+
     try {
       await writeSiteData("Delete portfolio item");
       renderItems();
-      if (item.type !== "link" && item.src && !siteData.items.some(entry => entry.src === item.src)) {
+
+      if (item.type !== "link" && item.src &&
+          !siteData.items.some(entry => entry.src === item.src)) {
         try { await deleteRepoFile(item.src); }
-        catch (error) { toast("محتوا حذف شد، اما فایل رسانه‌ای قدیمی پاک نشد: " + error.message, true); return; }
+        catch (error) {
+          toast("محتوا حذف شد، اما فایل رسانه‌ای قدیمی پاک نشد: " + error.message, true);
+          return;
+        }
       }
       toast("نمونه‌کار حذف شد.");
     } catch (error) {
-      siteData.items = previousItems;
+      if (error.code !== "CONFLICT") siteData.items = previousItems;
+      renderItems();
       toast("حذف انجام نشد: " + error.message, true);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
+
   function exportBackup() {
-    const blob = new Blob([JSON.stringify(siteData, null, 2)], { type: "application/json;charset=utf-8" });
+    if (!siteData) return;
+    const blob = new Blob([JSON.stringify(siteData, null, 2)], {
+      type: "application/json;charset=utf-8"
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.download = "golshifteh-site-backup.json";
     link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
   }
+
   function logout() {
     token = "";
     siteData = null;
@@ -625,18 +960,29 @@
   $("itemForm").addEventListener("submit", saveItem);
   $("itemType").addEventListener("change", updateTypeFields);
   $("itemFile").addEventListener("change", () => showSelectedFile($("itemFile").files[0]));
-  $("clearFileButton").addEventListener("click", () => { $("itemFile").value = ""; releasePreview(); });
+  $("clearFileButton").addEventListener("click", () => {
+    $("itemFile").value = "";
+    releasePreview();
+    const old = siteData?.items?.find(item => item.id === $("itemId").value);
+    $("itemFile").required = $("itemType").value !== "link" && !old?.src;
+  });
   $("cancelEditButton").addEventListener("click", resetEditor);
   $("refreshButton").addEventListener("click", async () => {
     if (busy) return;
     setBusy(true);
-    try { await refreshAll(); toast("محتوا تازه‌سازی شد."); }
-    catch (error) { toast("تازه‌سازی انجام نشد: " + error.message, true); }
-    finally { setBusy(false); }
+    try {
+      await refreshAll();
+      toast("محتوا تازه‌سازی شد.");
+    } catch (error) {
+      toast("تازه‌سازی انجام نشد: " + error.message, true);
+    } finally {
+      setBusy(false);
+    }
   });
   $("searchItems").addEventListener("input", renderItems);
   $("exportButton").addEventListener("click", exportBackup);
   $("logoutButton").addEventListener("click", logout);
   window.addEventListener("pagehide", () => { token = ""; });
+
   resetEditor();
 })();
