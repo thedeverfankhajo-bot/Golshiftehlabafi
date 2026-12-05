@@ -1,176 +1,451 @@
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-const cfg = window.SITE_CONFIG || {};
-const configured = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey);
-const sb = configured ? createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
-const $ = id => document.getElementById(id);
-const loginPanel = $("loginPanel"), dashboard = $("dashboard");
-let currentItems = [];
-let toastTimer;
-function notify(message, error=false) {
-  const el=$("toast"); el.textContent=message; el.className="toast show"+(error?" error":"");
-  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.className="toast",4200);
-}
-function setLoginMessage(message, error=false) { $("loginNotice").textContent=message; $("loginNotice").classList.toggle("error-text",error); }
-let dashboardUserId = null;
-let authCheckSerial = 0;
-function showLoggedOut() {
-  authCheckSerial++;
-  dashboardUserId = null;
-  loginPanel.hidden = false;
-  dashboard.hidden = true;
-}
-async function showDashboard(user) {
-  const serial = ++authCheckSerial;
-  const { data, error } = await sb.rpc("is_site_admin");
-  if (serial !== authCheckSerial) return;
-  if (error || data !== true) {
-    dashboardUserId = null;
-    await sb.auth.signOut();
-    showLoggedOut();
-    setLoginMessage("این حساب در فهرست مدیران مجاز نیست. دسترسی باید در جدول site_admins توسط مالک سایت ثبت شود.", true);
-    return;
-  }
-  if (dashboardUserId === user?.id) return;
-  dashboardUserId = user?.id || null;
-  loginPanel.hidden = true;
-  dashboard.hidden = false;
-  $("signedInAs").textContent = user?.email || "";
-  await loadDashboard();
-}
-function safeHttpUrl(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return "";
-  try {
-    const url = new URL(raw);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
-  } catch { return ""; }
-}
+(() => {
+  "use strict";
+  const OWNER = "thedeverfankhajo-bot";
+  const REPO = "Golshiftehlabafi";
+  const BRANCH = "main";
+  const DATA_PATH = "data/site.json";
+  const API = "https://api.github.com";
+  const $ = id => document.getElementById(id);
+  let token = "";
+  let siteData = null;
+  let dataSha = "";
+  let toastTimer = 0;
+  let busy = false;
 
-async function loadProfile() {
-  const {data,error}=await sb.from("site_profile").select("*").eq("id",1).maybeSingle();
-  if(error) throw error;
-  const d=data||{};
-  $("profileName").value=d.name||cfg.name||"گلشیفته لبافی";
-  $("profileTagline").value=d.tagline||cfg.tagline||"آرایشگر و استایلیست مو";
-  $("profileBio").value=d.bio||cfg.bio||"";
-  $("profilePhone").value=d.phone||cfg.phone||"";
-  $("profileInstagram").value=d.instagram||cfg.instagram||"";
-  $("profileThreads").value=d.threads||cfg.threads||"";
-}
-async function loadItems() {
-  const {data,error}=await sb.from("gallery_items").select("*").order("created_at",{ascending:false});
-  if(error) throw error; currentItems=data||[]; renderItems();
-}
-function renderItems() {
-  $("totalCount").textContent=currentItems.length.toLocaleString("fa-IR");
-  $("publishedCount").textContent=currentItems.filter(x=>x.is_published).length.toLocaleString("fa-IR");
-  $("draftCount").textContent=currentItems.filter(x=>!x.is_published).length.toLocaleString("fa-IR");
-  const list=$("itemsList"); list.replaceChildren();
-  if(!currentItems.length){const p=document.createElement("p");p.className="muted empty-list";p.textContent="هنوز محتوایی اضافه نشده است.";list.append(p);return;}
-  currentItems.forEach(item=>{
-    const row=document.createElement("article");row.className="item-row";
-    const thumb=document.createElement("div");thumb.className="item-thumb";
-    if(item.media_type==="image"){const img=document.createElement("img");img.src=item.media_url;img.alt="";thumb.append(img);}
-    else {const ic=document.createElement("i");ic.className=item.media_type==="video"?"fa-solid fa-circle-play":"fa-solid fa-link";thumb.append(ic);}
-    const info=document.createElement("div");info.className="item-info";
-    const h=document.createElement("strong");h.textContent=item.title;
-    const desc=document.createElement("small");desc.textContent=item.description||({image:"عکس",video:"ویدیو",link:"لینک"}[item.media_type]||"محتوا");
-    const status=document.createElement("span");status.className="status "+(item.is_published?"published":"draft");status.textContent=item.is_published?"منتشرشده":"پیش‌نویس";
-    info.append(h,desc,status);
-    const actions=document.createElement("div");actions.className="item-actions";
-    const edit=document.createElement("button");edit.className="icon-btn";edit.title="ویرایش";edit.innerHTML='<i class="fa-solid fa-pen"></i>';edit.addEventListener("click",()=>beginEdit(item));
-    const pub=document.createElement("button");pub.className="icon-btn";pub.title=item.is_published?"برداشتن از انتشار":"انتشار";pub.innerHTML=item.is_published?'<i class="fa-solid fa-eye-slash"></i>':'<i class="fa-solid fa-eye"></i>';pub.addEventListener("click",()=>togglePublish(item));
-    const del=document.createElement("button");del.className="icon-btn danger";del.title="حذف";del.innerHTML='<i class="fa-solid fa-trash"></i>';del.addEventListener("click",()=>deleteItem(item));
-    actions.append(edit,pub,del);row.append(thumb,info,actions);list.append(row);
+  const fallbackData = () => ({
+    schemaVersion: 1,
+    profile: {
+      name: "گلشیفته لبافی",
+      tagline: "آرایشگر و استایلیست مو",
+      bio: "برای دیدن نمونه‌کارها، آشنایی با سبک کار و هماهنگی نوبت، از راه‌های ارتباطی زیر استفاده کنید.",
+      phone: "09134049592",
+      instagram: "https://www.instagram.com/golshifteh.labafi.hairstylist",
+      threads: ""
+    },
+    items: []
   });
-}
-async function loadDashboard() {
-  try { await Promise.all([loadProfile(),loadItems()]); }
-  catch(e){notify("بارگذاری اطلاعات انجام نشد: "+(e.message||"خطای ناشناخته"),true);}
-}
-$("loginForm").addEventListener("submit",async e=>{
-  e.preventDefault(); if(!sb){setLoginMessage("تنظیمات Supabase کامل نیست. فایل config.js را طبق راهنما تکمیل کنید.",true);return;}
-  const {data,error}=await sb.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPassword").value});
-  if(error){setLoginMessage("ورود انجام نشد. ایمیل و رمز عبور را بررسی کنید.",true);return;}
-  await showDashboard(data.user);
-});
-$("logoutBtn").addEventListener("click",async()=>{await sb.auth.signOut();showLoggedOut();});
-$("profileForm").addEventListener("submit",async e=>{
-  e.preventDefault();
-  const instagramInput = $("profileInstagram").value.trim();
-  const threadsInput = $("profileThreads").value.trim();
-  const instagram = safeHttpUrl(instagramInput);
-  const threads = safeHttpUrl(threadsInput);
-  if ((instagramInput && !instagram) || (threadsInput && !threads)) {
-    notify("لینک شبکه اجتماعی باید با http:// یا https:// شروع شود.", true);
-    return;
+  function toast(message, error = false) {
+    const el = $("toast");
+    el.textContent = message;
+    el.className = "toast show" + (error ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = "toast"; }, 4800);
   }
-  const profile={id:1,name:$("profileName").value.trim(),tagline:$("profileTagline").value.trim(),bio:$("profileBio").value.trim(),phone:$("profilePhone").value.trim(),instagram,threads,updated_at:new Date().toISOString()};
-  const {error}=await sb.from("site_profile").upsert(profile,{onConflict:"id"});
-  if(error){notify("ذخیره اطلاعات ناموفق بود: "+error.message,true);return;}
-  notify("اطلاعات سایت ذخیره شد.");
-});
-function setEditor(item=null) {
-  $("itemId").value=item?.id||"";$("itemTitle").value=item?.title||"";$("itemType").value=item?.media_type||"image";
-  $("itemDescription").value=item?.description||"";$("itemPublished").checked=item?.is_published??true;
-  $("itemFile").value="";$("itemUrl").value=item?.media_type==="link"?item.media_url:"";
-  $("itemUrl").required=$("itemType").value==="link";
-  $("urlField").hidden=$("itemType").value!=="link";$("fileField").hidden=$("itemType").value==="link";
-  $("editorTitle").textContent=item?"ویرایش محتوا":"افزودن نمونه‌کار";
-  $("saveItemBtn").innerHTML=item?'ذخیره تغییرات <i class="fa-solid fa-check"></i>':'ذخیره نمونه‌کار <i class="fa-solid fa-plus"></i>';
-  $("cancelEditBtn").hidden=!item;
-}
-function beginEdit(item){setEditor(item);$("itemTitle").focus();window.scrollTo({top:$("itemForm").getBoundingClientRect().top+window.scrollY-100,behavior:"smooth"});}
-$("itemType").addEventListener("change",()=>{const link=$("itemType").value==="link";$("urlField").hidden=!link;$("fileField").hidden=link;$("itemUrl").required=link;});
-$("cancelEditBtn").addEventListener("click",()=>setEditor());
-async function deleteOldUploadedFile(url) {
-  if(!url || !url.includes("/storage/v1/object/public/"+(cfg.storageBucket||"portfolio")+"/")) return;
-  const marker="/storage/v1/object/public/"+(cfg.storageBucket||"portfolio")+"/";
-  const path=decodeURIComponent(url.split(marker)[1]||"");
-  if(path) await sb.storage.from(cfg.storageBucket||"portfolio").remove([path]);
-}
-async function saveUploadedFile(file,type) {
-  const imageTypes = new Set(["image/jpeg","image/png","image/webp","image/gif"]);
-  const videoTypes = new Set(["video/mp4","video/webm","video/quicktime"]);
-  const allowed = type === "video" ? videoTypes : imageTypes;
-  if (!allowed.has(file.type)) throw new Error("فرمت فایل پشتیبانی نمی‌شود. از JPEG، PNG، WebP، GIF یا MP4، WebM، MOV استفاده کنید.");
-  const max = type === "video" ? 100*1024*1024 : 15*1024*1024;
-  if (file.size > max) throw new Error(type==="video" ? "حجم ویدیو باید کمتر از ۱۰۰ مگابایت باشد." : "حجم عکس باید کمتر از ۱۵ مگابایت باشد.");
-  const extensions = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif","video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
-  const path = "portfolio/" + Date.now() + "-" + crypto.randomUUID() + "." + extensions[file.type];
-  const {error} = await sb.storage.from(cfg.storageBucket||"portfolio").upload(path,file,{upsert:false,contentType:file.type,cacheControl:"3600"});
-  if(error) throw error;
-  const {data} = sb.storage.from(cfg.storageBucket||"portfolio").getPublicUrl(path);
-  return data.publicUrl;
-}
-$("itemForm").addEventListener("submit",async e=>{
-  e.preventDefault();
-  const id=$("itemId").value, type=$("itemType").value, file=$("itemFile").files[0], old=currentItems.find(x=>x.id===id);
-  const title=$("itemTitle").value.trim(); if(!title){notify("عنوان محتوا را وارد کنید.",true);return;}
-  let mediaUrl=type==="link"?safeHttpUrl($("itemUrl").value):(old?.media_type===type?old.media_url:"");
-  if (type === "link" && !mediaUrl) { notify("لینک باید یک نشانی معتبر با http:// یا https:// باشد.", true); return; }
-  try{
-    $("saveItemBtn").disabled=true;$("saveItemBtn").textContent="در حال ذخیره...";
-    if(file){if(type==="link") throw new Error("برای لینک فایل انتخاب نکنید.");mediaUrl=await saveUploadedFile(file,type);}
-    if(!mediaUrl) throw new Error(type==="link"?"آدرس لینک را وارد کنید.":"یک فایل عکس یا ویدیو انتخاب کنید.");
-    const record={title,media_type:type,media_url:mediaUrl,description:$("itemDescription").value.trim(),is_published:$("itemPublished").checked,updated_at:new Date().toISOString()};
-    const result=id?await sb.from("gallery_items").update(record).eq("id",id):await sb.from("gallery_items").insert(record);
-    if(result.error) throw result.error;
-    if(file&&old?.media_url&&old.media_url!==mediaUrl) await deleteOldUploadedFile(old.media_url);
-    notify(id?"محتوا ویرایش شد.":"نمونه‌کار اضافه شد.");setEditor();await loadItems();
-  }catch(err){notify("ذخیره انجام نشد: "+(err.message||"خطا"),true);}
-  finally{$("saveItemBtn").disabled=false;if(!$("itemId").value)setEditor();}
-});
-async function togglePublish(item){const {error}=await sb.from("gallery_items").update({is_published:!item.is_published,updated_at:new Date().toISOString()}).eq("id",item.id);if(error)notify(error.message,true);else{notify("وضعیت انتشار تغییر کرد.");await loadItems();}}
-async function deleteItem(item){if(!confirm("این محتوا برای همیشه حذف شود؟"))return;const {error}=await sb.from("gallery_items").delete().eq("id",item.id);if(error){notify("حذف انجام نشد: "+error.message,true);return;}await deleteOldUploadedFile(item.media_url);notify("محتوا حذف شد.");await loadItems();}
-$("refreshBtn").addEventListener("click",loadDashboard);
-
-if(!configured){setLoginMessage("برای فعال‌شدن پنل، Project URL و anon/publishable key را در config.js تنظیم کنید.",true);}
-else{
-  const {data:{session}}=await sb.auth.getSession();
-  if(session) await showDashboard(session.user); else showLoggedOut();
-  sb.auth.onAuthStateChange((_event,session)=>{
-    if (session) setTimeout(() => { void showDashboard(session.user); }, 0);
-    else showLoggedOut();
+  function setLoginMessage(message, error = false) {
+    $("loginNotice").textContent = message;
+    $("loginNotice").classList.toggle("error-text", error);
+  }
+  function safeUrl(value) {
+    try {
+      const url = new URL(String(value || "").trim());
+      return ["https:", "http:"].includes(url.protocol) ? url.href : "";
+    } catch { return ""; }
+  }
+  function encodeBase64Bytes(bytes) {
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + chunk, bytes.length)));
+    }
+    return btoa(binary);
+  }
+  function encodeTextBase64(value) {
+    return encodeBase64Bytes(new TextEncoder().encode(value));
+  }
+  function decodeBase64Text(value) {
+    const binary = atob(String(value || "").replace(/\s/g, ""));
+    const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+  function apiPath(path) {
+    return path.split("/").map(encodeURIComponent).join("/");
+  }
+  async function github(path, options = {}) {
+    const response = await fetch(API + path, {
+      ...options,
+      headers: {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers || {})
+      }
+    });
+    let payload = {};
+    try { payload = await response.json(); } catch { /* empty response */ }
+    if (!response.ok) {
+      const message = payload.message || ("GitHub API error " + response.status);
+      throw new Error(message);
+    }
+    return payload;
+  }
+  async function readSiteData() {
+    const payload = await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(DATA_PATH) + "?ref=" + BRANCH);
+    if (!payload.content || !payload.sha) throw new Error("فایل داده سایت قابل خواندن نیست.");
+    siteData = JSON.parse(decodeBase64Text(payload.content));
+    dataSha = payload.sha;
+    if (!siteData || !siteData.profile || !Array.isArray(siteData.items)) throw new Error("ساختار داده سایت معتبر نیست.");
+    return siteData;
+  }
+  async function writeSiteData(message) {
+    const current = await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(DATA_PATH) + "?ref=" + BRANCH);
+    const latest = JSON.parse(decodeBase64Text(current.content));
+    // Keep an up-to-date SHA and avoid silently overwriting a commit made by another editor.
+    const expected = dataSha;
+    if (expected && current.sha !== expected) {
+      siteData = latest;
+      dataSha = current.sha;
+      throw new Error("محتوای سایت در مخزن تغییر کرده است. تازه‌سازی کنید و دوباره تغییرتان را اعمال کنید.");
+    }
+    const result = await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(DATA_PATH), {
+      method: "PUT",
+      body: JSON.stringify({
+        message,
+        content: encodeTextBase64(JSON.stringify(siteData, null, 2) + "\n"),
+        branch: BRANCH,
+        sha: current.sha
+      })
+    });
+    dataSha = result.content?.sha || "";
+    return result;
+  }
+  async function commitMedia(file, type) {
+    const imageMimes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"]);
+    const videoMimes = new Set(["video/mp4", "video/webm", "video/quicktime"]);
+    const allowed = type === "video" ? videoMimes : imageMimes;
+    if (!allowed.has(file.type)) throw new Error("فرمت فایل پشتیبانی نمی‌شود.");
+    const maxBytes = type === "video" ? 20 * 1024 * 1024 : 8 * 1024 * 1024;
+    if (file.size > maxBytes) throw new Error(type === "video" ? "حجم ویدیو باید کمتر از ۲۰ مگابایت باشد." : "حجم تصویر باید کمتر از ۸ مگابایت باشد.");
+    const ext = ({
+      "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
+      "image/avif": "avif", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov"
+    })[file.type];
+    const clean = String(file.name || "media").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 55) || "media";
+    const path = "uploads/" + Date.now() + "-" + crypto.randomUUID() + "-" + clean.replace(/\.[^.]+$/, "") + "." + ext;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(path), {
+      method: "PUT",
+      body: JSON.stringify({
+        message: "Add portfolio media: " + clean,
+        content: encodeBase64Bytes(bytes),
+        branch: BRANCH
+      })
+    });
+    return path;
+  }
+  async function deleteRepoFile(path) {
+    if (!/^uploads\/[\w.-]+$/.test(String(path || ""))) return;
+    const file = await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(path) + "?ref=" + BRANCH);
+    await github("/repos/" + OWNER + "/" + REPO + "/contents/" + apiPath(path), {
+      method: "DELETE",
+      body: JSON.stringify({
+        message: "Remove unused portfolio media",
+        sha: file.sha,
+        branch: BRANCH
+      })
+    });
+  }
+  function setBusy(value) {
+    busy = value;
+    document.querySelectorAll("button").forEach(button => {
+      if (button.id !== "logoutButton") button.disabled = value;
+    });
+  }
+  function fillProfile() {
+    const p = siteData.profile;
+    $("profileName").value = p.name || "";
+    $("profileTagline").value = p.tagline || "";
+    $("profileBio").value = p.bio || "";
+    $("profilePhone").value = p.phone || "";
+    $("profileInstagram").value = p.instagram || "";
+    $("profileThreads").value = p.threads || "";
+  }
+  function updateStats() {
+    const all = siteData.items;
+    $("totalCount").textContent = all.length.toLocaleString("fa-IR");
+    $("publishedCount").textContent = all.filter(x => x.published).length.toLocaleString("fa-IR");
+    $("draftCount").textContent = all.filter(x => !x.published).length.toLocaleString("fa-IR");
+  }
+  function renderItems() {
+    updateStats();
+    const list = $("itemsList");
+    list.replaceChildren();
+    const search = $("searchItems").value.trim().toLocaleLowerCase();
+    const items = [...siteData.items].sort((a, b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
+    const filtered = items.filter(item => [item.title, item.category, item.description].join(" ").toLocaleLowerCase().includes(search));
+    if (!filtered.length) {
+      const p = document.createElement("p");
+      p.className = "muted empty-list";
+      p.textContent = search ? "موردی با این عبارت پیدا نشد." : "هنوز نمونه‌کاری اضافه نشده است.";
+      list.append(p);
+      return;
+    }
+    for (const item of filtered) {
+      const row = document.createElement("article");
+      row.className = "item-row";
+      const thumb = document.createElement("div");
+      thumb.className = "item-thumb";
+      if (item.type === "image" && /^uploads\/[\w.-]+$/.test(item.src || "")) {
+        const img = document.createElement("img");
+        img.src = "./" + item.src;
+        img.alt = "";
+        thumb.append(img);
+      } else {
+        const icon = document.createElement("i");
+        icon.className = item.type === "video" ? "fa-solid fa-circle-play" : item.type === "link" ? "fa-solid fa-link" : "fa-regular fa-image";
+        thumb.append(icon);
+      }
+      const info = document.createElement("div");
+      info.className = "item-info";
+      const title = document.createElement("strong");
+      title.textContent = item.title || "بدون عنوان";
+      const details = document.createElement("small");
+      details.textContent = [item.category || "بدون دسته‌بندی", item.type === "image" ? "تصویر" : item.type === "video" ? "ویدیو" : "لینک"].join(" · ");
+      const status = document.createElement("span");
+      status.className = "status " + (item.published ? "published" : "draft");
+      status.textContent = item.published ? "منتشرشده" : "پیش‌نویس";
+      info.append(title, details, status);
+      const actions = document.createElement("div");
+      actions.className = "item-actions";
+      const edit = document.createElement("button");
+      edit.className = "icon-btn";
+      edit.type = "button";
+      edit.title = "ویرایش";
+      edit.setAttribute("aria-label", "ویرایش " + (item.title || "نمونه‌کار"));
+      edit.innerHTML = '<i class="fa-solid fa-pen"></i>';
+      edit.addEventListener("click", () => beginEdit(item.id));
+      const publish = document.createElement("button");
+      publish.className = "icon-btn";
+      publish.type = "button";
+      publish.title = item.published ? "انتقال به پیش‌نویس" : "انتشار";
+      publish.setAttribute("aria-label", publish.title);
+      publish.innerHTML = item.published ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+      publish.addEventListener("click", () => togglePublish(item.id));
+      const remove = document.createElement("button");
+      remove.className = "icon-btn danger";
+      remove.type = "button";
+      remove.title = "حذف";
+      remove.setAttribute("aria-label", "حذف نمونه‌کار");
+      remove.innerHTML = '<i class="fa-solid fa-trash"></i>';
+      remove.addEventListener("click", () => removeItem(item.id));
+      actions.append(edit, publish, remove);
+      row.append(thumb, info, actions);
+      list.append(row);
+    }
+  }
+  function resetEditor() {
+    $("itemForm").reset();
+    $("itemId").value = "";
+    $("itemOrder").value = siteData.items.length * 10;
+    $("itemType").value = "image";
+    $("itemPublished").checked = true;
+    $("itemFile").value = "";
+    $("linkField").hidden = true;
+    $("uploadField").hidden = false;
+    $("itemUrl").required = false;
+    $("editorHeading").textContent = "افزودن نمونه‌کار جدید";
+    $("saveItemButton").innerHTML = 'ذخیره نمونه‌کار <i class="fa-solid fa-plus"></i>';
+    $("cancelEditButton").hidden = true;
+  }
+  function beginEdit(id) {
+    const item = siteData.items.find(entry => entry.id === id);
+    if (!item) return;
+    $("itemId").value = item.id;
+    $("itemTitle").value = item.title || "";
+    $("itemType").value = item.type;
+    $("itemCategory").value = item.category || "";
+    $("itemOrder").value = Number(item.sortOrder || 0);
+    $("itemDescription").value = item.description || "";
+    $("itemPublished").checked = Boolean(item.published);
+    $("itemFile").value = "";
+    $("itemUrl").value = item.type === "link" ? item.src : "";
+    const isLink = item.type === "link";
+    $("linkField").hidden = !isLink;
+    $("uploadField").hidden = isLink;
+    $("itemUrl").required = isLink;
+    $("editorHeading").textContent = "ویرایش نمونه‌کار";
+    $("saveItemButton").innerHTML = 'ذخیره تغییرات <i class="fa-solid fa-check"></i>';
+    $("cancelEditButton").hidden = false;
+    $("itemTitle").focus();
+    window.scrollTo({ top: $("itemForm").getBoundingClientRect().top + window.scrollY - 90, behavior: "smooth" });
+  }
+  function updateTypeFields() {
+    const isLink = $("itemType").value === "link";
+    $("linkField").hidden = !isLink;
+    $("uploadField").hidden = isLink;
+    $("itemUrl").required = isLink;
+    $("itemFile").required = !isLink && !$("itemId").value;
+  }
+  async function refreshAll() {
+    await readSiteData();
+    fillProfile();
+    renderItems();
+    $("connectionStatus").textContent = "متصل به مخزن " + OWNER + "/" + REPO + " · شاخه " + BRANCH;
+  }
+  async function connect(event) {
+    event.preventDefault();
+    const input = $("githubToken");
+    const candidate = input.value.trim();
+    if (!candidate) return;
+    $("connectButton").disabled = true;
+    $("connectButton").textContent = "در حال بررسی دسترسی...";
+    token = candidate;
+    try {
+      const repoInfo = await github("/repos/" + OWNER + "/" + REPO);
+      if (repoInfo.full_name?.toLowerCase() !== (OWNER + "/" + REPO).toLowerCase()) throw new Error("مخزن مورد انتظار پیدا نشد.");
+      await refreshAll();
+      input.value = "";
+      $("loginPanel").hidden = true;
+      $("dashboard").hidden = false;
+      toast("اتصال برقرار شد. توکن فقط در حافظه همین صفحه است.");
+    } catch (error) {
+      token = "";
+      setLoginMessage("اتصال برقرار نشد: " + error.message + " — مجوز Contents: Read and write را بررسی کنید.", true);
+    } finally {
+      $("connectButton").disabled = false;
+      $("connectButton").innerHTML = '<i class="fa-solid fa-lock"></i> اتصال و ورود';
+    }
+  }
+  async function saveProfile(event) {
+    event.preventDefault();
+    if (busy) return;
+    const instagramInput = $("profileInstagram").value.trim();
+    const threadsInput = $("profileThreads").value.trim();
+    const instagram = safeUrl(instagramInput);
+    const threads = safeUrl(threadsInput);
+    if ((instagramInput && !instagram) || (threadsInput && !threads)) {
+      toast("لینک شبکه اجتماعی معتبر نیست.", true);
+      return;
+    }
+    siteData.profile = {
+      name: $("profileName").value.trim(),
+      tagline: $("profileTagline").value.trim(),
+      bio: $("profileBio").value.trim(),
+      phone: $("profilePhone").value.trim(),
+      instagram,
+      threads
+    };
+    setBusy(true);
+    try {
+      await writeSiteData("Update website profile and contact links");
+      toast("اطلاعات پروفایل ذخیره شد.");
+    } catch (error) { toast("ذخیره پروفایل انجام نشد: " + error.message, true); }
+    finally { setBusy(false); }
+  }
+  async function saveItem(event) {
+    event.preventDefault();
+    if (busy) return;
+    const id = $("itemId").value;
+    const previous = siteData.items.find(entry => entry.id === id);
+    const type = $("itemType").value;
+    const file = $("itemFile").files[0];
+    const title = $("itemTitle").value.trim();
+    if (!title) { toast("عنوان نمونه‌کار را وارد کنید.", true); return; }
+    const linkInput = $("itemUrl").value.trim();
+    const link = safeUrl(linkInput);
+    if (type === "link" && (!link || linkInput !== link)) {
+      toast("لینک باید یک آدرس معتبر HTTP یا HTTPS باشد.", true);
+      return;
+    }
+    if (type !== "link" && !file && (!previous || previous.type !== type)) {
+      toast("یک فایل انتخاب کنید.", true);
+      return;
+    }
+    const previousSrc = previous?.src || "";
+    setBusy(true);
+    try {
+      let src = type === "link" ? link : previousSrc;
+      if (file) src = await commitMedia(file, type);
+      const record = {
+        id: previous?.id || crypto.randomUUID(),
+        title,
+        type,
+        src,
+        category: $("itemCategory").value.trim(),
+        description: $("itemDescription").value.trim(),
+        sortOrder: Math.max(0, Math.min(9999, Number($("itemOrder").value) || 0)),
+        published: $("itemPublished").checked,
+        updatedAt: new Date().toISOString(),
+        createdAt: previous?.createdAt || new Date().toISOString()
+      };
+      if (!src) throw new Error("نشانی رسانه خالی است.");
+      if (previous) siteData.items = siteData.items.map(entry => entry.id === id ? record : entry);
+      else siteData.items.push(record);
+      await writeSiteData(previous ? "Update portfolio item" : "Add portfolio item");
+      if (file && previousSrc && previousSrc !== src && /^uploads\/[\w.-]+$/.test(previousSrc)) {
+        try { await deleteRepoFile(previousSrc); } catch (e) { toast("نمونه‌کار ذخیره شد؛ پاک‌سازی فایل قبلی انجام نشد: " + e.message, true); }
+      }
+      renderItems();
+      resetEditor();
+      toast(previous ? "نمونه‌کار ویرایش شد." : "نمونه‌کار اضافه شد.");
+    } catch (error) {
+      toast("ذخیره نمونه‌کار انجام نشد: " + error.message, true);
+    } finally { setBusy(false); }
+  }
+  async function togglePublish(id) {
+    if (busy) return;
+    const item = siteData.items.find(entry => entry.id === id);
+    if (!item) return;
+    item.published = !item.published;
+    setBusy(true);
+    try { await writeSiteData(item.published ? "Publish portfolio item" : "Unpublish portfolio item"); renderItems(); toast(item.published ? "نمونه‌کار منتشر شد." : "نمونه‌کار به پیش‌نویس منتقل شد."); }
+    catch (error) { item.published = !item.published; toast("تغییر وضعیت انجام نشد: " + error.message, true); }
+    finally { setBusy(false); }
+  }
+  async function removeItem(id) {
+    if (busy) return;
+    const item = siteData.items.find(entry => entry.id === id);
+    if (!item || !confirm("این نمونه‌کار از سایت حذف شود؟")) return;
+    const old = siteData.items;
+    siteData.items = old.filter(entry => entry.id !== id);
+    setBusy(true);
+    try {
+      await writeSiteData("Delete portfolio item");
+      renderItems();
+      if (item.type !== "link" && /^uploads\/[\w.-]+$/.test(item.src || "")) {
+        try { await deleteRepoFile(item.src); }
+        catch (error) { toast("محتوا حذف شد، اما فایل رسانه‌ای قدیمی پاک نشد: " + error.message, true); return; }
+      }
+      toast("نمونه‌کار حذف شد.");
+    } catch (error) {
+      siteData.items = old;
+      toast("حذف انجام نشد: " + error.message, true);
+    } finally { setBusy(false); }
+  }
+  function exportBackup() {
+    const blob = new Blob([JSON.stringify(siteData, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "golshifteh-site-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    toast("فایل پشتیبان آماده شد.");
+  }
+  function logout() {
+    token = "";
+    siteData = null;
+    dataSha = "";
+    $("dashboard").hidden = true;
+    $("loginPanel").hidden = false;
+    $("githubToken").value = "";
+    setLoginMessage("اتصال قطع شد. توکن از حافظه صفحه پاک شد.");
+    resetEditor();
+  }
+  $("connectForm").addEventListener("submit", connect);
+  $("profileForm").addEventListener("submit", saveProfile);
+  $("itemForm").addEventListener("submit", saveItem);
+  $("itemType").addEventListener("change", updateTypeFields);
+  $("cancelEditButton").addEventListener("click", resetEditor);
+  $("refreshButton").addEventListener("click", async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await refreshAll(); toast("محتوا تازه‌سازی شد."); }
+    catch (error) { toast("تازه‌سازی انجام نشد: " + error.message, true); }
+    finally { setBusy(false); }
   });
-}
+  $("searchItems").addEventListener("input", renderItems);
+  $("exportButton").addEventListener("click", exportBackup);
+  $("logoutButton").addEventListener("click", logout);
+  window.addEventListener("pagehide", () => { token = ""; });
+})();
