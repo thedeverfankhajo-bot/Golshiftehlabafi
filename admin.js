@@ -14,6 +14,8 @@
   let busy = false;
   let toastTimer = 0;
   let previewUrl = "";
+  let selectedFileSnapshot = null;
+  let selectedFileSnapshotPromise = Promise.resolve(null);
 
   const DEFAULT_PROFILE = {
     name: "گلشیفته لبافی",
@@ -891,6 +893,8 @@
     $("itemType").value = "image";
     $("itemPublished").checked = true;
     $("itemFile").value = "";
+    selectedFileSnapshot = null;
+    selectedFileSnapshotPromise = Promise.resolve(null);
     $("linkField").hidden = true;
     $("uploadField").hidden = false;
     $("itemUrl").required = false;
@@ -1037,7 +1041,7 @@
     const id = $("itemId").value;
     const previous = siteData.items.find(item => item.id === id);
     const type = $("itemType").value;
-    const selectedFile = $("itemFile").files[0] || null;
+    const selectedFile = selectedFileSnapshot || $("itemFile").files[0] || null;
     const title = $("itemTitle").value.trim();
 
     if (!title) {
@@ -1064,10 +1068,17 @@
     setBusy(true);
 
     try {
+      if (selectedFile && selectedFileSnapshotPromise) {
+        await selectedFileSnapshotPromise;
+      }
+      const safeSelectedFile = selectedFileSnapshot || selectedFile;
+      if (selectedFile && !safeSelectedFile) {
+        throw new Error("گوشی اجازه خواندن فایل انتخاب‌شده را نداد. فایل را از حافظه داخلی دوباره انتخاب کنید.");
+      }
       let src = type === "link" ? link : previousSrc;
-      if (selectedFile) {
+      if (safeSelectedFile) {
         setProgress(1, "در حال آماده‌سازی فایل...");
-        uploadedPath = await commitMedia(selectedFile, type);
+        uploadedPath = await commitMedia(safeSelectedFile, type);
         src = uploadedPath;
       }
 
@@ -1207,7 +1218,34 @@
   $("profileForm").addEventListener("submit", saveProfile);
   $("itemForm").addEventListener("submit", saveItem);
   $("itemType").addEventListener("change", updateTypeFields);
-  $("itemFile").addEventListener("change", () => showSelectedFile($("itemFile").files[0]));
+  $("itemFile").addEventListener("change", () => {
+    const picked = $("itemFile").files[0] || null;
+    selectedFileSnapshot = null;
+    showSelectedFile(picked);
+    if (!picked) {
+      selectedFileSnapshotPromise = Promise.resolve(null);
+      return;
+    }
+
+    // Snapshot Android's temporary document-provider handle immediately when
+    // the picker closes, before the user edits fields or presses Save.
+    selectedFileSnapshotPromise = readBlobAsArrayBuffer(picked).then(buffer => {
+      const mime = detectedMime(picked);
+      const stableBlob = new Blob([buffer], { type: mime || picked.type || "application/octet-stream" });
+      selectedFileSnapshot = new File([stableBlob], picked.name || "selected-media", {
+        type: stableBlob.type,
+        lastModified: picked.lastModified || Date.now()
+      });
+      $("selectedFileInfo").textContent =
+        formatSize(picked.size) + " · نسخه مستقل در حافظه آماده شد";
+      return selectedFileSnapshot;
+    }).catch(error => {
+      selectedFileSnapshot = null;
+      $("selectedFileInfo").textContent =
+        formatSize(picked.size) + " · کپی فوری ناموفق بود؛ " + error.message;
+      return null;
+    });
+  });
   $("clearFileButton").addEventListener("click", () => {
     $("itemFile").value = "";
     releasePreview();
