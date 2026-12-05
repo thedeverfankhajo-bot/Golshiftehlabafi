@@ -236,7 +236,7 @@
   function resetEditor() {
     $("itemForm").reset();
     $("itemId").value = "";
-    $("itemOrder").value = siteData.items.length * 10;
+    $("itemOrder").value = (siteData?.items?.length || 0) * 10;
     $("itemType").value = "image";
     $("itemPublished").checked = true;
     $("itemFile").value = "";
