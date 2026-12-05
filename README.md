@@ -16,6 +16,8 @@
 
 ## لینک‌ها
 
+[![Instagram](https://img.shields.io/badge/Instagram-%40golshifteh.labafi.hairstylist-E4405F?logo=instagram&logoColor=white)](https://www.instagram.com/golshifteh.labafi.hairstylist)
+
 - سایت پس از تکمیل انتشار: https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/
 - پنل مدیریت: https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/admin.html
 - مخزن کد: https://github.com/thedeverfankhajo-bot/Golshiftehlabafi
