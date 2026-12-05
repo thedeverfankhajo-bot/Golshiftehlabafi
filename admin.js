@@ -66,6 +66,19 @@
     return path.split("/").map(encodeURIComponent).join("/");
   }
 
+  function readBlobAsArrayBuffer(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+        else reject(new Error("محتوای رسانه به حافظه مرورگر منتقل نشد."));
+      };
+      reader.onerror = () => reject(new Error("مرورگر اجازه خواندن محتوای فایل را نداد. فایل را از حافظه داخلی گوشی انتخاب کنید، نه پیش‌نمایش موقت برنامه دیگر."));
+      reader.onabort = () => reject(new Error("خواندن فایل لغو شد."));
+      reader.readAsArrayBuffer(blob);
+    });
+  }
+
   function encodeBase64Bytes(bytes) {
     let binary = "";
     const chunkSize = 0x4000;
@@ -85,17 +98,30 @@
     return new TextDecoder().decode(bytes);
   }
 
-  function apiError(status, message) {
+  function apiError(status, message, headers) {
+    const detail = String(message || "").slice(0, 260);
+    if (status === 403) {
+      const remaining = headers?.get("X-RateLimit-Remaining");
+      const reset = Number(headers?.get("X-RateLimit-Reset") || 0);
+      const rateLimited = remaining === "0" ||
+        /rate limit|secondary rate limit|abuse detection/i.test(detail);
+      if (rateLimited) {
+        const wait = reset > 0 ? Math.max(1, reset - Math.floor(Date.now() / 1000)) : 60;
+        return "محدودیت درخواست GitHub فعال شده است؛ حدود " + wait +
+          " ثانیه صبر کنید و دوباره تلاش کنید. جزئیات: " + detail;
+      }
+      return "GitHub نوشتن در مخزن را رد کرد. توکن فعلی باید Fine-grained و فقط برای همین مخزن باشد و مجوز Contents روی Read and write تنظیم شده باشد. " +
+        (detail ? "پاسخ GitHub: " + detail : "توکن ممکن است فقط دسترسی خواندن داشته باشد یا منقضی شده باشد.");
+    }
     const errors = {
       401: "توکن نامعتبر یا منقضی شده است. یک توکن جدید بسازید.",
-      403: "دسترسی نوشتن وجود ندارد یا محدودیت درخواست GitHub فعال شده است. مجوز Contents: Read and write را بررسی کنید.",
-      404: "مخزن یا فایل پیدا نشد. دسترسی توکن به مخزن Golshiftehlabafi را بررسی کنید.",
+      404: "مخزن یا فایل پیدا نشد. نام مخزن و دسترسی توکن را بررسی کنید.",
       409: "محتوای مخزن هم‌زمان تغییر کرده است. تازه‌سازی کنید و دوباره تلاش کنید.",
-      413: "درخواست برای GitHub بیش از حد بزرگ است. حجم فایل را کاهش دهید.",
-      422: "GitHub فایل را نپذیرفت. ممکن است مسیر تکراری، داده نامعتبر یا محدودیت اندازه باشد.",
+      413: "درخواست برای GitHub بیش از حد بزرگ است. حجم رسانه را کاهش دهید.",
+      422: "GitHub فایل را نپذیرفت. مسیر، اندازه یا ساختار درخواست را بررسی کنید.",
       429: "محدودیت موقت درخواست GitHub فعال شده است. کمی بعد دوباره تلاش کنید."
     };
-    return errors[status] || message || ("خطای GitHub با کد " + status);
+    return errors[status] || detail || ("خطای GitHub با کد " + status);
   }
 
   async function github(path, options = {}) {
@@ -118,7 +144,7 @@
     let payload = {};
     try { payload = await response.json(); } catch { /* پاسخ بدون بدنه JSON */ }
     if (!response.ok) {
-      const error = new Error(apiError(response.status, payload.message));
+      const error = new Error(apiError(response.status, payload.message, response.headers));
       error.status = response.status;
       throw error;
     }
@@ -149,7 +175,7 @@
           resolve(response);
           return;
         }
-        const error = new Error(apiError(xhr.status, response.message));
+        const error = new Error(apiError(xhr.status, response.message, { get: name => xhr.getResponseHeader(name) }));
         error.status = xhr.status;
         reject(error);
       };
@@ -370,7 +396,7 @@
   }
 
   async function sniffImageMime(file) {
-    const bytes = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+    const bytes = new Uint8Array(await readBlobAsArrayBuffer(file.slice(0, 32)));
     const ascii = (from, to) => String.fromCharCode(...bytes.slice(from, to));
 
     // Verify the binary signature instead of trusting the browser's MIME label
@@ -397,7 +423,7 @@
     return "";
   }
 
-  function makeOriginalImageFile(file, mime) {
+  async function makeOriginalImageFile(file, mime) {
     const extensionByMime = {
       "image/jpeg": "jpg",
       "image/png": "png",
@@ -412,10 +438,68 @@
       .replace(/[^a-zA-Z0-9._-]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 45) || "portfolio";
-    return new File([file], baseName + "." + extension, {
+
+    // Copy bytes into a fresh browser-owned Blob. Wrapping the original Android
+    // File in new File([file]) keeps the external file reference alive and can
+    // later throw NotReadableError while uploadMedia calls arrayBuffer().
+    const bytes = await readBlobAsArrayBuffer(file);
+    const copiedBlob = new Blob([bytes], { type: mime });
+    return new File([copiedBlob], baseName + "." + extension, {
       type: mime,
       lastModified: file.lastModified || Date.now()
     });
+  }
+  async function copyImageThroughCanvas(file, mime, resize) {
+    const decoded = await decodeImageFile(file);
+    try {
+      const source = decoded.image;
+      const width = source.width || source.naturalWidth;
+      const height = source.height || source.naturalHeight;
+      if (!width || !height) throw new Error("ابعاد عکس برای ذخیره قابل خواندن نیست.");
+
+      const scale = resize
+        ? Math.min(1, 1920 / Math.max(width, height))
+        : 1;
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const context = canvas.getContext("2d", { alpha: mime !== "image/jpeg" });
+      if (!context) throw new Error("Canvas در این مرورگر در دسترس نیست.");
+
+      if (mime === "image/jpeg") {
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+      const outputMime = mime === "image/png" ? "image/png" :
+        mime === "image/webp" ? "image/webp" : "image/jpeg";
+      let blob = await canvasBlob(
+        canvas,
+        outputMime,
+        outputMime === "image/jpeg" ? 0.92 : undefined
+      );
+
+      // Some old Android browsers ignore WebP and return PNG/JPEG instead.
+      if (!blob.type || blob.size === 0) {
+        blob = await canvasBlob(canvas, "image/jpeg", 0.9);
+      }
+      if (!blob.size) throw new Error("مرورگر نتوانست نسخه مستقل عکس بسازد.");
+
+      const ext = blob.type === "image/png" ? "png" :
+        blob.type === "image/webp" ? "webp" : "jpg";
+      const base = String(file.name || "portfolio")
+        .replace(/\.[^.]+$/, "")
+        .replace(/[^a-zA-Z0-9._-]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 45) || "portfolio";
+      return new File([blob], base + "." + ext, {
+        type: blob.type,
+        lastModified: Date.now()
+      });
+    } finally {
+      decoded.release();
+    }
   }
 
   async function prepareImage(file) {
@@ -440,7 +524,7 @@
       if (file.size > 2.5 * 1024 * 1024) {
         throw new Error("برای حفظ انیمیشن GIF، حجم آن باید کمتر از ۲٫۵ مگابایت باشد.");
       }
-      return { file: makeOriginalImageFile(file, mime), label: "GIF متحرک، بدون تغییر" };
+      return { file: await makeOriginalImageFile(file, mime), label: "GIF متحرک؛ کپی امن در حافظه مرورگر" };
     }
 
     if (mime === "image/heic" || mime === "image/heif") {
@@ -451,7 +535,8 @@
     // especially important for Android gallery files around 100–500 KB.
     // Uploading the original also preserves their original quality.
     if (signatureMime && file.size <= 1024 * 1024) {
-      return { file: makeOriginalImageFile(file, mime), label: "عکس کوچک؛ بدون تبدیل اضافی" };
+      const copied = await copyImageThroughCanvas(file, mime, false);
+      return { file: copied, label: "عکس کوچک؛ کپی امن بدون افت محسوس کیفیت" };
     }
 
     let decoded;
@@ -462,8 +547,8 @@
       // upload the verified original rather than rejecting a usable picture.
       if (signatureMime && file.size <= 4 * 1024 * 1024) {
         return {
-          file: makeOriginalImageFile(file, mime),
-          label: "نسخه اصلی؛ فشرده‌سازی در این مرورگر پشتیبانی نشد"
+          file: await copyImageThroughCanvas(file, mime, false),
+          label: "نسخه مستقل؛ فشرده‌سازی پیشرفته در این مرورگر در دسترس نبود"
         };
       }
       throw error;
@@ -484,7 +569,7 @@
       const ctx = canvas.getContext("2d", { alpha: true });
       if (!ctx) {
         if (signatureMime && file.size <= 4 * 1024 * 1024) {
-          return { file: makeOriginalImageFile(file, mime), label: "نسخه اصلی؛ Canvas در این مرورگر در دسترس نبود" };
+          return { file: await copyImageThroughCanvas(file, mime, false), label: "نسخه مستقل؛ Canvas کامل در دسترس نبود" };
         }
         throw new Error("امکان پردازش تصویر در این مرورگر وجود ندارد.");
       }
@@ -513,7 +598,7 @@
       }
       if (blob.type !== "image/jpeg" || blob.size > 4 * 1024 * 1024) {
         if (signatureMime && file.size <= 4 * 1024 * 1024) {
-          return { file: makeOriginalImageFile(file, mime), label: "نسخه اصلی؛ خروجی فشرده در دسترس نبود" };
+          return { file: await copyImageThroughCanvas(file, mime, false), label: "نسخه مستقل؛ خروجی فشرده در دسترس نبود" };
         }
         throw new Error("پس از فشرده‌سازی، عکس هنوز بزرگ است. تصویر دیگری با کیفیت/ابعاد کمتر انتخاب کنید.");
       }
@@ -521,8 +606,8 @@
     } catch (error) {
       if (signatureMime && file.size <= 4 * 1024 * 1024) {
         return {
-          file: makeOriginalImageFile(file, mime),
-          label: "نسخه اصلی؛ پردازش تصویر با خطا مواجه شد"
+          file: await copyImageThroughCanvas(file, mime, false),
+          label: "نسخه مستقل؛ پردازش پیشرفته با خطا مواجه شد"
         };
       }
       throw error;
@@ -622,7 +707,12 @@
       .replace(/^-+|-+$/g, "")
       .slice(0, 45) || "portfolio";
     const path = "uploads/" + secureId() + "-" + clean + "." + extension;
-    const bytes = new Uint8Array(await uploadFile.arrayBuffer());
+    let bytes;
+    try {
+      bytes = new Uint8Array(await readBlobAsArrayBuffer(uploadFile));
+    } catch (error) {
+      throw new Error("فایل آماده شد اما مرورگر نتوانست نسخهٔ مستقل آن را بخواند: " + error.message);
+    }
     if (!bytes.length) throw new Error("فایل انتخاب‌شده خالی است.");
 
     const body = {
