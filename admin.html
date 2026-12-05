@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#30262b">
+  <title>مدیریت سایت | گلشیفته لبافی</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="admin.css"><script src="config.js"></script>
+</head>
+<body>
+  <div class="admin-top"><a href="index.html" class="back-site"><i class="fa-solid fa-arrow-right"></i> مشاهده سایت</a><span>پنل مدیریت گلشیفته لبافی</span><span class="admin-mark"><i class="fa-solid fa-spa"></i></span></div>
+  <main class="admin-shell">
+    <section class="login-panel panel" id="loginPanel">
+      <div class="panel-icon"><i class="fa-solid fa-lock"></i></div>
+      <p class="eyebrow">مدیریت خصوصی</p><h1>ورود مدیر سایت</h1>
+      <p class="muted">برای مدیریت محتوا با حساب مدیر وارد شوید.</p>
+      <form id="loginForm">
+        <label>ایمیل مدیر<input id="loginEmail" type="email" autocomplete="username" required placeholder="admin@example.com"></label>
+        <label>رمز عبور<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="رمز عبور حساب مدیر"></label>
+        <button class="primary-btn" type="submit"><i class="fa-solid fa-right-to-bracket"></i> ورود به پنل</button>
+      </form>
+      <p class="notice" id="loginNotice" role="status">ابتدا تنظیمات Supabase را در فایل config.js وارد و دستورهای راه‌اندازی README را اجرا کنید.</p>
+      <p class="tiny-note">حساب مدیر باید از داشبورد Supabase ساخته شود. ثبت‌نام عمومی در پروژه را غیرفعال نگه دارید.</p>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="welcome-row"><div><p class="eyebrow">خوش آمدید</p><h1>مدیریت محتوای سایت</h1><p class="muted" id="signedInAs"></p></div><button class="logout-btn" id="logoutBtn"><i class="fa-solid fa-arrow-right-from-bracket"></i> خروج</button></div>
+      <div class="stats-row"><div class="stat-card"><span>همه محتواها</span><strong id="totalCount">۰</strong></div><div class="stat-card"><span>منتشرشده</span><strong id="publishedCount">۰</strong></div><div class="stat-card"><span>پیش‌نویس</span><strong id="draftCount">۰</strong></div></div>
+      <div class="dashboard-grid">
+        <section class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">اطلاعات عمومی</p><h2>ویرایش معرفی و راه‌های ارتباطی</h2></div><i class="fa-regular fa-id-card"></i></div>
+          <form id="profileForm" class="form-grid">
+            <label>نام نمایشی<input id="profileName" required maxlength="80"></label>
+            <label>عنوان شغلی<input id="profileTagline" maxlength="120"></label>
+            <label class="full">متن معرفی<textarea id="profileBio" rows="3" maxlength="600"></textarea></label>
+            <label>شماره تماس<input id="profilePhone" type="tel" maxlength="25"></label>
+            <label>لینک اینستاگرام<input id="profileInstagram" type="url" placeholder="https://instagram.com/..."></label>
+            <label class="full">لینک تردز (اختیاری)<input id="profileThreads" type="url" placeholder="https://www.threads.net/@..."></label>
+            <button class="primary-btn full" type="submit">ذخیره اطلاعات سایت <i class="fa-solid fa-check"></i></button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading"><div><p class="eyebrow">گالری و رسانه</p><h2 id="editorTitle">افزودن نمونه‌کار</h2></div><i class="fa-regular fa-images"></i></div>
+          <form id="itemForm" class="form-grid">
+            <input id="itemId" type="hidden">
+            <label>عنوان<input id="itemTitle" maxlength="100" placeholder="مثلاً رنگ و مش" required></label>
+            <label>نوع محتوا<select id="itemType"><option value="image">عکس</option><option value="video">ویدیو</option><option value="link">لینک خارجی</option></select></label>
+            <label class="full" id="fileField">انتخاب فایل عکس یا ویدیو<input id="itemFile" type="file" accept="image/*,video/mp4,video/webm,video/quicktime"></label>
+            <label class="full" id="urlField" hidden>آدرس لینک یا رسانه<input id="itemUrl" type="url" placeholder="https://..."></label>
+            <label class="full">توضیحات<textarea id="itemDescription" rows="2" maxlength="500" placeholder="توضیح کوتاه درباره نمونه‌کار"></textarea></label>
+            <label class="full checkbox-label"><input id="itemPublished" type="checkbox" checked> پس از ذخیره در سایت نمایش داده شود</label>
+            <div class="form-actions full"><button class="primary-btn" type="submit" id="saveItemBtn">ذخیره نمونه‌کار <i class="fa-solid fa-plus"></i></button><button class="secondary-btn" type="button" id="cancelEditBtn" hidden>لغو ویرایش</button></div>
+            <p class="tiny-note full">برای عکس و ویدیو، فایل از اینجا آپلود می‌شود. برای لینک، آدرس عمومی صفحه یا رسانه را وارد کنید. فقط محتوای منتشرشده در سایت دیده می‌شود.</p>
+          </form>
+        </section>
+      </div>
+
+      <section class="panel content-panel">
+        <div class="panel-heading"><div><p class="eyebrow">مدیریت انتشار</p><h2>محتواهای گالری</h2></div><button class="refresh-btn" id="refreshBtn"><i class="fa-solid fa-rotate"></i> تازه‌سازی</button></div>
+        <div id="itemsList" class="items-list"><p class="muted">در حال بارگذاری...</p></div>
+      </section>
+      <p class="dashboard-footer">تغییرات ذخیره‌شده در این بخش در سایت عمومی نمایش داده می‌شوند.</p>
+    </section>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
+  <script type="module" src="admin.js"></script>
+</body></html>
