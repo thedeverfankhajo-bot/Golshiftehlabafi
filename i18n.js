@@ -735,7 +735,7 @@
     const gate = $("#languageGate");
     if (gate) gate.hidden = true;
     document.body.classList.remove("gate-open");
-    try { sessionStorage.setItem("golshifteh.gate-passed", "1"); } catch { /* Ignore storage errors. */ }
+    try { sessionStorage.setItem("golshifteh.gate-passed", "1"); sessionStorage.setItem("golshifteh.language", current); } catch { /* Ignore storage errors. */ }
     const main = $("#main");
     if (main) main.setAttribute("tabindex", "-1");
     if (main) main.focus({ preventScroll: true });
