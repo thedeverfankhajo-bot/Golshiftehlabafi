@@ -1,0 +1,7 @@
+name = "golshifteh-turnstile-verify"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+SITE_ORIGIN = "https://thedeverfankhajo-bot.github.io"
+SITE_HOSTNAME = "thedeverfankhajo-bot.github.io"
