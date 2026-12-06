@@ -19,7 +19,6 @@
     { code: "ja", name: "Japanese", native: "日本語", dir: "ltr" },
     { code: "ko", name: "Korean", native: "한국어", dir: "ltr" },
     { code: "id", name: "Indonesian", native: "Bahasa Indonesia", dir: "ltr" },
-    { code: "nl", name: "Dutch", native: "Nederlands", dir: "ltr" }
   ];
 
   const EN = {
