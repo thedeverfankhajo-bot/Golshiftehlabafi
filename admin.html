@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' https://api.github.com; upgrade-insecure-requests">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#29212a">
   <title>مدیریت سایت | گلشیفته لبافی</title>
@@ -22,14 +24,14 @@
   <main class="admin-shell" id="adminMain">
     <section class="panel login-panel" id="loginPanel">
       <div class="panel-icon"><i class="fa-brands fa-github"></i></div>
-      <p class="eyebrow">مدیریت خصوصی محتوا</p>
+      <p class="eyebrow">پنل مدیریت · دسترسی GitHub</p>
       <h1>ورود به مدیریت سایت</h1>
-      <p class="muted">با توکن محدود گیت‌هاب به همین مخزن متصل شوید. توکن در حافظه همین صفحه می‌ماند و در مرورگر ذخیره نمی‌شود.</p>
+      <p class="muted">این صفحه روی GitHub Pages عمومی است و سرور ورود اختصاصی ندارد. برای ویرایش، با توکن محدود GitHub فقط روی دستگاه مورداعتماد متصل شوید؛ توکن در حافظه صفحه می‌ماند و در ذخیره‌سازی مرورگر نگهداری نمی‌شود.</p>
       <form id="connectForm">
         <label>GitHub Fine-grained token
           <input id="githubToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_..." required>
         </label>
-        <button class="primary-btn" id="connectButton" type="submit"><i class="fa-solid fa-lock"></i> اتصال امن</button>
+        <button class="primary-btn" id="connectButton" type="submit"><i class="fa-solid fa-lock"></i> اتصال به گیت‌هاب</button>
       </form>
       <div class="security-note">
         <strong><i class="fa-solid fa-shield-halved"></i> تنظیم دسترسی ضروری</strong>
@@ -41,7 +43,7 @@
         </ol>
         <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">ساخت توکن در GitHub ↗</a>
       </div>
-      <p class="notice" id="loginNotice" role="status">توکن فقط هنگام استفاده در متغیر حافظه صفحه نگهداری می‌شود. در صفحه عمومی یا فایل‌های مخزن قرار نمی‌گیرد.</p>
+      <p class="notice" id="loginNotice" role="status">توکن در localStorage یا فایل‌های مخزن ذخیره نمی‌شود؛ بااین‌حال کدهای همین صفحه هنگام اتصال به آن دسترسی دارند. از دستگاه مورداعتماد استفاده کنید و پس از پایان کار، اتصال را قطع کنید.</p>
     </section>
 
     <section id="dashboard" hidden>
@@ -123,6 +125,6 @@
     </section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </main>
-  <script src="admin.js?v=20261205-android-snapshot-5" defer></script>
+  <script src="admin.js?v=20261206-csp-https-1" defer></script>
 </body>
 </html>
