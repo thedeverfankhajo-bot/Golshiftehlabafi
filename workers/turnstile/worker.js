@@ -24,7 +24,9 @@ export default {
     const allowedOrigin = String(env.SITE_ORIGIN || "").replace(/\/+$/, "");
     const allowedHostname = String(env.SITE_HOSTNAME || "");
     const origin = request.headers.get("Origin") || "";
+    const pathname = new URL(request.url).pathname;
 
+    if (pathname !== "/verify") return json({ success: false, error: "not_found" }, 404);
     if (!allowedOrigin || !allowedHostname || !env.TURNSTILE_SECRET_KEY) {
       return json({ success: false, error: "server_not_configured" }, 503);
     }
@@ -41,8 +43,13 @@ export default {
     });
     if (request.method !== "POST") return json({ success: false, error: "method_not_allowed" }, 405, allowedOrigin);
 
+    const contentType = request.headers.get("Content-Type") || "";
+    if (!/^application\/json(?:\s*;|$)/i.test(contentType)) return json({ success: false, error: "unsupported_media_type" }, 415, allowedOrigin);
+    let rawBody;
+    try { rawBody = await request.text(); } catch { return json({ success: false, error: "invalid_body" }, 400, allowedOrigin); }
+    if (rawBody.length > 8192) return json({ success: false, error: "request_too_large" }, 413, allowedOrigin);
     let body;
-    try { body = await request.json(); } catch { return json({ success: false, error: "invalid_json" }, 400, allowedOrigin); }
+    try { body = JSON.parse(rawBody); } catch { return json({ success: false, error: "invalid_json" }, 400, allowedOrigin); }
 
     const token = typeof body?.token === "string" ? body.token.trim() : "";
     const action = typeof body?.action === "string" ? body.action : "";
@@ -61,7 +68,8 @@ export default {
     try {
       const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
         method: "POST",
-        body: form
+        body: form,
+        signal: AbortSignal.timeout(8000)
       });
       if (!response.ok) return json({ success: false, error: "verification_unavailable" }, 502, allowedOrigin);
       verification = await response.json();
