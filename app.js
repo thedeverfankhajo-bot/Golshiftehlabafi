@@ -5,8 +5,8 @@ let items=[],filter="all",query="";
 function profile(p={}) {
  const name=p.name||cfg.name||"گلشیفته لبافی",phone=p.phone||cfg.phone||"09134049592",ig=safeUrl(p.instagram||cfg.instagram);
  document.querySelectorAll("[data-name]").forEach(n=>n.textContent=name);
- document.querySelectorAll("[data-tagline]").forEach(n=>n.textContent=p.tagline||cfg.tagline||"آرایشگر و استایلیست مو");
- document.querySelectorAll("[data-bio]").forEach(n=>n.textContent=p.bio||cfg.bio||"برای آشنایی با خدمات و هماهنگی نوبت تماس بگیرید.");
+ if((window.SITE_I18N?.getLanguage()||"fa")==="fa")document.querySelectorAll("[data-tagline]").forEach(n=>n.textContent=p.tagline||cfg.tagline||"آرایشگر و استایلیست مو");
+ if((window.SITE_I18N?.getLanguage()||"fa")==="fa")document.querySelectorAll("[data-bio]").forEach(n=>n.textContent=p.bio||cfg.bio||"برای آشنایی با خدمات و هماهنگی نوبت تماس بگیرید.");
  document.querySelectorAll("[data-phone]").forEach(n=>n.textContent=phone);
  document.querySelectorAll("[data-phone-link]").forEach(n=>n.href="tel:"+phone.replace(/[^+\d]/g,""));
  document.querySelectorAll("[data-instagram-link]").forEach(n=>{n.href=ig||"https://www.instagram.com/golshifteh.labafi.hairstylist";n.hidden=!ig;});
@@ -14,7 +14,7 @@ function profile(p={}) {
  const th=$("#threadsButton"),tu=safeUrl(p.threads);if(th){th.hidden=!tu;if(tu)th.href=tu;}
  const services=$("#servicesGrid");if(services){services.replaceChildren();(Array.isArray(p.services)?p.services:[]).filter(x=>typeof x==="string"&&x.trim()).slice(0,12).forEach((s,i)=>{const a=document.createElement("article");a.className="service-card";const no=document.createElement("span");no.className="service-index";no.textContent=String(i+1).padStart(2,"0");const h=document.createElement("h3");h.textContent=s;const d=document.createElement("p");d.textContent=window.SITE_I18N?.t("serviceContact")||"برای جزئیات و هماهنگی تماس بگیرید.";a.append(no,h,d);services.append(a);});if(!services.children.length){const d=document.createElement("div");d.className="service-placeholder";d.textContent="جزئیات خدمات از طریق تماس قابل پرس‌وجو است.";services.append(d);}}
  if(p.seoDescription){const m=$('meta[name="description"]');if(m)m.content=String(p.seoDescription).slice(0,160);}
- document.title=p.seoTitle||name+" | آرایشگر و استایلیست مو";
+ if((window.SITE_I18N?.getLanguage()||"fa")==="fa")document.title=p.seoTitle||name+" | آرایشگر و استایلیست مو";
 }
 function empty(title){const b=document.createElement("div");b.className="gallery-empty";const i=document.createElement("span");i.className="empty-icon";i.textContent="✳";const h=document.createElement("h3");h.textContent=title;const p=document.createElement("p");p.textContent="برای دیدن تازه‌ترین کارها، صفحه اینستاگرام گلشیفته را ببینید.";const a=document.createElement("a");a.className="button button-outline";a.href=cfg.instagram||"https://www.instagram.com/golshifteh.labafi.hairstylist";a.target="_blank";a.rel="noopener noreferrer";a.textContent=(window.SITE_I18N?.t("instagramView")||"مشاهده اینستاگرام")+" ↗";b.append(i,h,p,a);return b;}
 function drawFilters(){const host=$("#galleryFilters");if(!host)return;host.replaceChildren();const t=k=>window.SITE_I18N?.t(k)||k;const fs=[[t("filterAll"),"all"],[t("filterImages"),"image"],[t("filterVideos"),"video"],[t("filterLinks"),"link"]];[...new Set(items.filter(x=>x.published).map(x=>x.category).filter(Boolean))].slice(0,10).forEach(x=>fs.push([x,"cat:"+x]));fs.forEach(([label,key])=>{const b=document.createElement("button");b.type="button";b.className="filter-chip"+(filter===key?" active":"");b.dataset.filter=key;b.textContent=label;b.setAttribute("aria-pressed",String(filter===key));host.append(b);});host.hidden=!items.some(x=>x.published);}
