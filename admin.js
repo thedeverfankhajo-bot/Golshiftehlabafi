@@ -58,7 +58,7 @@
   function safeUrl(value) {
     try {
       const url = new URL(String(value || "").trim());
-      return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+      return url.protocol === "https:" ? url.href : "";
     } catch {
       return "";
     }
@@ -989,7 +989,7 @@
       setLoginMessage("اتصال برقرار نشد: " + error.message, true);
     } finally {
       $("connectButton").disabled = false;
-      $("connectButton").innerHTML = '<i class="fa-solid fa-lock"></i> اتصال امن';
+      $("connectButton").innerHTML = '<i class="fa-solid fa-lock"></i> اتصال به گیت‌هاب';
     }
   }
 
