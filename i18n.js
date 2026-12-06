@@ -18,7 +18,8 @@
     { code: "zh", name: "Chinese", native: "简体中文", dir: "ltr" },
     { code: "ja", name: "Japanese", native: "日本語", dir: "ltr" },
     { code: "ko", name: "Korean", native: "한국어", dir: "ltr" },
-    { code: "id", name: "Indonesian", native: "Bahasa Indonesia", dir: "ltr" }
+    { code: "id", name: "Indonesian", native: "Bahasa Indonesia", dir: "ltr" },
+    { code: "nl", name: "Dutch", native: "Nederlands", dir: "ltr" }
   ];
 
   const EN = {
@@ -613,6 +614,42 @@
       externalLink:"연결된 콘텐츠 열기",sampleWork:"포트폴리오 작품",serviceContact:"자세한 내용과 예약은 문의해 주세요.",
       hairArtist:"헤어 스타일리스트",noResults:"일치하는 작품을 찾을 수 없습니다.",
       skip:"주요 콘텐츠로 이동",closeImage:"이미지 닫기"
+    },
+    nl: {
+      gateTitle:"Welkom op de website van Golshifteh Labafi",gateIntro:"Kies uw taal en voltooi de toegangscontrole om het portfolio van de hairstylist te bekijken.",
+      gateLanguage:"Kies een taal",gateContinue:"Ga naar de website",gateSecurityTitle:"Beveiligingscontrole voor bezoekers",
+      gateSecurityNote:"Een eenvoudige browsercontrole is actief. Stel Cloudflare Turnstile in met de meegeleverde Worker voor geverifieerde botbescherming.",
+      gateHuman:"Ik ben een mens en geen geautomatiseerd programma",gateBotPending:"Voltooi de controle om verder te gaan.",
+      navAbout:"Over",navServices:"Diensten",navPortfolio:"Portfolio",navContact:"Contact en afspraken",book:"Afspraak maken",
+      heroEyebrow:"Haarverzorging afgestemd op uw stijl",heroTitleA:"Uw stijl,",heroTitleB:"uw persoonlijke signatuur.",
+      heroBio:"Ontdek de diensten, bekijk geselecteerd werk en neem contact op met Golshifteh voor een afspraak.",
+      portfolioBtn:"Bekijk portfolio",callBtn:"Bel nu",heroFollow:"Volg Instagram voor het nieuwste werk.",
+      quickA:"Geselecteerd werk",quickADesc:"Bij te werken galerij",quickB:"Direct contact",quickBDesc:"Telefoon en sociale media",
+      quickC:"Persoonlijk profiel",quickCDesc:"Aanpasbare informatie en diensten",
+      aboutLabel:"Maak kennis met de stylist",aboutTitle:"Schoonheid zit in details;",aboutSubtitle:"van de eerste keuze tot het eindresultaat.",
+      aboutCopy:"Ontdek de diensten, bekijk geselecteerd werk en neem contact op voor een afspraak.",contactLink:"Contactgegevens",
+      servicesLabel:"Wat wordt aangeboden",servicesTitle:"Diensten",servicesSub:"en specialisaties",
+      servicesCopy:"De dienstenlijst kan via het beheerpaneel worden aangepast. Neem contact op voor details en afspraken.",
+      servicesEmpty:"Neem contact op met Golshifteh voor informatie over beschikbare diensten.",
+      galleryLabel:"Geselecteerde galerij",galleryTitle:"Werk",gallerySubtitle:"en inspiratie",
+      galleryIntro:"Foto's en video's kunnen via het beheerpaneel worden toegevoegd, gerangschikt en gepubliceerd.",
+      search:"Zoeken in het portfolio…",emptyTitle:"De galerij wacht op nieuw werk",
+      emptyDesc:"Bezoek Instagram voor de nieuwste berichten. Geselecteerd werk kan ook aan deze website worden toegevoegd.",
+      instagramView:"Bekijk Instagram",socialTitle:"Bekijk het nieuwste werk op Instagram.",
+      socialDesc:"Open het officiële Instagram-profiel om gepubliceerde foto's en video's te bekijken.",instagramGo:"Naar Instagram",threads:"Threads",
+      faqLabel:"Nuttige informatie",faqTitle:"Veelgestelde vragen",faqIntro:"Neem rechtstreeks contact op voor nauwkeurige informatie over diensten, prijzen en beschikbaarheid.",
+      faq1Q:"Hoe maak ik een afspraak?",faq1A:"Bel of stuur een WhatsApp-bericht om een geschikt tijdstip af te spreken.",
+      faq2Q:"Waar kan ik nieuw werk bekijken?",faq2A:"Bezoek het Instagram-profiel van Golshifteh. Geselecteerd werk staat ook in de galerij van deze website.",
+      faq3Q:"Hoe worden de prijzen bepaald?",faq3A:"De prijs hangt af van de dienst en de details. Neem vóór uw bezoek contact op.",
+      contactLabel:"Contact en afspraken",contactTitle:"Laten we",contactSubtitle:"kennismaken.",
+      contactDesc:"Gebruik onderstaande contactgegevens voor vragen over diensten en het plannen van een bezoek.",
+      phoneLabel:"Telefoon",whatsappLabel:"WhatsApp",whatsappAction:"Stuur een bericht om een afspraak te maken",instagramLabel:"Instagram",
+      footerTagline:"Haarverzorging afgestemd op uw stijl.",footerAbout:"Over",footerGallery:"Portfolio",footerAdmin:"Websitebeheer",
+      footerTop:"Terug naar boven ↑",footerBottom:"Gemaakt om haarstyling en geselecteerd werk te presenteren.",
+      filterAll:"Alles",filterImages:"Foto's",filterVideos:"Video's",filterLinks:"Links",
+      externalLink:"Gekoppelde inhoud openen",sampleWork:"Portfolio-item",serviceContact:"Neem contact op voor details en afspraken.",
+      hairArtist:"Kapster en haarstyliste",noResults:"Geen overeenkomend werk gevonden.",
+      skip:"Ga naar de hoofdinhoud",closeImage:"Afbeelding sluiten"
     },
     id: {
       gateTitle:"Selamat datang di situs Golshifteh Labafi",gateIntro:"Pilih bahasa dan selesaikan pemeriksaan masuk untuk melihat portofolio penata rambut.",
