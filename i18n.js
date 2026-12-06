@@ -843,7 +843,7 @@
         return;
       }
     } else {
-      const human = $("#humanConfirm");
+      const human = $("#basicAccept");
       if (!human?.checked) {
         if (status) status.textContent = t("gateBotPending");
         return;
