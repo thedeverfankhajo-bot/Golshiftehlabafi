@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const cfg=window.SITE_CONFIG||{},$=s=>document.querySelector(s),safeUrl=v=>{try{const u=new URL(String(v||"").trim());return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return""}},safePath=v=>/^uploads\/[\w.-]+\.(?:jpg|jpeg|png|webp|gif|avif|mp4|webm|mov)$/i.test(String(v||""))?v:"";
+const cfg=window.SITE_CONFIG||{},$=s=>document.querySelector(s),safeUrl=v=>{try{const u=new URL(String(v||"").trim());return ["https:"].includes(u.protocol)?u.href:""}catch{return""}},safePath=v=>/^uploads\/[\w.-]+\.(?:jpg|jpeg|png|webp|gif|avif|mp4|webm|mov)$/i.test(String(v||""))?v:"";
 let items=[],filter="all",query="";
 function profile(p={}) {
  const name=p.name||cfg.name||"گلشیفته لبافی",phone=p.phone||cfg.phone||"09134049592",ig=safeUrl(p.instagram||cfg.instagram);
