@@ -2,13 +2,23 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="author" content="Golshifteh Labafi">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://challenges.cloudflare.com https://*.workers.dev; frame-src https://challenges.cloudflare.com; upgrade-insecure-requests">
   <meta name="theme-color" content="#251d25">
   <meta name="description" content="گلشیفته لبافی، آرایشگر و استایلیست مو. مشاهده نمونه‌کارها، آشنایی با خدمات و هماهنگی نوبت از راه‌های ارتباطی مستقیم.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="گلشیفته لبافی | آرایشگر و استایلیست مو">
   <meta property="og:description" content="گالری نمونه‌کارها و راه‌های ارتباطی گلشیفته لبافی.">
   <meta property="og:locale" content="fa_IR">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="گلشیفته لبافی | آرایشگر و استایلیست مو">
+  <meta name="twitter:description" content="مشاهده خدمات، نمونه‌کارها و راه‌های تماس با گلشیفته لبافی.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="color-scheme" content="light">
   <link rel="canonical" href="https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/">
   <title>گلشیفته لبافی | آرایشگر و استایلیست مو</title>
   <link rel="stylesheet" href="styles.css">
@@ -190,7 +200,7 @@
       <section class="gate-security">
         <h2 data-i18n="gateSecurityTitle">بررسی امنیت بازدیدکننده</h2>
         <div id="turnstileWidget" hidden></div>
-        <label id="basicHumanCheck" class="human-check"><input id="humanConfirm" type="checkbox"><span data-i18n="gateHuman">من انسان هستم و ربات خودکار نیستم</span></label>
+        <label id="basicHumanCheck" class="human-check"><input id="basicAccept" type="checkbox"><span data-i18n="gateHuman">من انسان هستم و ربات خودکار نیستم</span></label>
         <label class="honeypot" aria-hidden="true">Website <input id="websiteField" type="text" tabindex="-1" autocomplete="off"></label>
         <p id="gateSecurityNote" class="gate-note" data-i18n="gateSecurityNote">بررسی اولیه مرورگر فعال است.</p>
       </section>
