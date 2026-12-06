@@ -5,5 +5,8 @@ window.SITE_CONFIG = Object.freeze({
   bio: "برای دیدن نمونه‌کارها، آشنایی با سبک کار و هماهنگی نوبت، از راه‌های ارتباطی زیر استفاده کنید.",
   phone: "09134049592",
   instagram: "https://www.instagram.com/golshifteh.labafi.hairstylist",
-  threads: ""
+  threads: "",
+  // Public Turnstile site key and HTTPS Worker endpoint; configure only after deploying the Worker.
+  turnstileSiteKey: "",
+  turnstileVerifyUrl: ""
 });
