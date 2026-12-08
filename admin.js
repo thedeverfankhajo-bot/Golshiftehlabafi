@@ -58,7 +58,7 @@
   function safeUrl(value) {
     try {
       const url = new URL(String(value || "").trim());
-      return url.protocol === "https:" ? url.href : "";
+      return url.protocol === "https:" && url.hostname && !url.username && !url.password ? url.href : "";
     } catch {
       return "";
     }
@@ -131,6 +131,9 @@
     try {
       response = await fetch(API + path, {
         ...options,
+        cache: "no-store",
+        credentials: "omit",
+        redirect: "error",
         headers: {
           "Accept": "application/vnd.github+json",
           "Authorization": "Bearer " + token,
@@ -158,6 +161,7 @@
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("PUT", API + path, true);
+      xhr.withCredentials = false;
       xhr.timeout = 120000;
       xhr.setRequestHeader("Accept", "application/vnd.github+json");
       xhr.setRequestHeader("Authorization", "Bearer " + token);
@@ -193,11 +197,49 @@
   }
 
   function normalizeSiteData(parsed, sha) {
-    if (!parsed || typeof parsed !== "object" || !parsed.profile || !Array.isArray(parsed.items)) {
-      throw new Error("ساختار فایل data/site.json معتبر نیست.");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
+        parsed.schemaVersion !== 1 || !parsed.profile || typeof parsed.profile !== "object" ||
+        Array.isArray(parsed.profile) || !Array.isArray(parsed.items) || parsed.items.length > 500) {
+      throw new Error("ساختار فایل data/site.json معتبر نیست یا نسخه پشتیبانی نمی‌شود.");
     }
+    for (const field of ["name", "tagline", "bio", "phone", "instagram", "threads", "seoTitle", "seoDescription"]) {
+      if (parsed.profile[field] != null && typeof parsed.profile[field] !== "string") {
+        throw new Error("فیلد پروفایل «" + field + "» باید متن باشد.");
+      }
+    }
+    if (parsed.profile.services != null &&
+        (!Array.isArray(parsed.profile.services) || parsed.profile.services.length > 12 ||
+         parsed.profile.services.some(value => typeof value !== "string"))) {
+      throw new Error("فهرست خدمات معتبر نیست.");
+    }
+    const ids = new Set();
+    parsed.items.forEach((item, index) => {
+      const label = "نمونه‌کار شماره " + (index + 1);
+      if (!item || typeof item !== "object" || Array.isArray(item) ||
+          typeof item.id !== "string" || !item.id.trim() || ids.has(item.id)) {
+        throw new Error(label + ": شناسه نامعتبر یا تکراری است.");
+      }
+      ids.add(item.id);
+      if (!["image", "video", "link"].includes(item.type) ||
+          typeof item.title !== "string" || item.title.length > 200 ||
+          typeof item.src !== "string" || typeof item.published !== "boolean" ||
+          !Number.isFinite(Number(item.sortOrder)) || Number(item.sortOrder) < 0) {
+        throw new Error(label + ": ساختار اصلی معتبر نیست.");
+      }
+      const imagePath = /^uploads\/[\w.-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/i;
+      const videoPath = /^uploads\/[\w.-]+\.(?:mp4|webm|mov)$/i;
+      if ((item.type === "image" && !imagePath.test(item.src)) ||
+          (item.type === "video" && !videoPath.test(item.src)) ||
+          (item.type === "link" && !safeUrl(item.src))) {
+        throw new Error(label + ": مسیر رسانه یا پیوند معتبر نیست.");
+      }
+      for (const field of ["category", "description"]) {
+        if (item[field] != null && typeof item[field] !== "string") {
+          throw new Error(label + ": فیلد " + field + " باید متن باشد.");
+        }
+      }
+    });
     parsed.profile = { ...DEFAULT_PROFILE, ...parsed.profile };
-    parsed.items = parsed.items.filter(item => item && typeof item === "object" && typeof item.id === "string");
     siteData = parsed;
     dataSha = sha;
     return siteData;
@@ -751,7 +793,7 @@
       "#itemForm input, #itemForm textarea, #itemForm select, #itemForm button, " +
       "#itemsList button, #refreshButton, #exportButton"
     ).forEach(control => { control.disabled = value; });
-    $("logoutButton").disabled = false;
+    $("logoutButton").disabled = value;
   }
 
   function fillProfile() {
@@ -965,6 +1007,7 @@
     event.preventDefault();
     const input = $("githubToken");
     const candidate = input.value.trim();
+    input.value = "";
     if (!candidate) return;
 
     $("connectButton").disabled = true;
@@ -975,6 +1018,9 @@
       const repoInfo = await github("/repos/" + OWNER + "/" + REPO);
       if (repoInfo.full_name?.toLowerCase() !== (OWNER + "/" + REPO).toLowerCase()) {
         throw new Error("مخزن مورد انتظار پیدا نشد.");
+      }
+      if (repoInfo.default_branch !== BRANCH || repoInfo.archived === true) {
+        throw new Error("پنل فقط برای مخزن فعال با شاخه پیش‌فرض main پیکربندی شده است.");
       }
       if (repoInfo.permissions && repoInfo.permissions.push !== true) {
         throw new Error("این توکن مجوز نوشتن ندارد. Contents: Read and write را فعال کنید.");
@@ -999,10 +1045,16 @@
 
     const instagramInput = $("profileInstagram").value.trim();
     const threadsInput = $("profileThreads").value.trim();
+    const phone = $("profilePhone").value.trim();
+    const phoneDigits = phone.replace(/\D/g, "");
     const instagram = safeUrl(instagramInput);
     const threads = safeUrl(threadsInput);
     if ((instagramInput && !instagram) || (threadsInput && !threads)) {
       toast("لینک شبکه اجتماعی معتبر نیست.", true);
+      return;
+    }
+    if (phone && (!/^[+\d\s().-]+$/.test(phone) || phoneDigits.length < 7 || phoneDigits.length > 15)) {
+      toast("شماره تماس باید ۷ تا ۱۵ رقم معتبر داشته باشد.", true);
       return;
     }
 
@@ -1011,7 +1063,7 @@
       name: $("profileName").value.trim(),
       tagline: $("profileTagline").value.trim(),
       bio: $("profileBio").value.trim(),
-      phone: $("profilePhone").value.trim(),
+      phone,
       instagram,
       threads,
       services: $("profileServices").value.split(/\r?\n/).map(value => value.trim()).filter(Boolean).slice(0, 12),
@@ -1054,8 +1106,8 @@
 
     const linkInput = $("itemUrl").value.trim();
     const link = safeUrl(linkInput);
-    if (type === "link" && (!link || linkInput !== link)) {
-      toast("لینک باید یک آدرس معتبر HTTP یا HTTPS باشد.", true);
+    if (type === "link" && !link) {
+      toast("لینک باید یک آدرس معتبر HTTPS باشد.", true);
       return;
     }
 
@@ -1271,7 +1323,7 @@
   $("searchItems").addEventListener("input", renderItems);
   $("exportButton").addEventListener("click", exportBackup);
   $("logoutButton").addEventListener("click", logout);
-  window.addEventListener("pagehide", () => { token = ""; });
+  window.addEventListener("pagehide", () => { token = ""; $("githubToken").value = ""; });
 
   resetEditor();
 })();

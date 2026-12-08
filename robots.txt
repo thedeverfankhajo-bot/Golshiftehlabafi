@@ -1,5 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /admin.html
 Disallow: /workers/
+
 Sitemap: https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/sitemap.xml
