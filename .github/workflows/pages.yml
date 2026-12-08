@@ -1,18 +1,21 @@
 name: Validate and deploy static site to GitHub Pages
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
+
 jobs:
-  build:
+  validate:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,56 +25,29 @@ jobs:
           node --check i18n.js
           node --check admin.js
           node --check config.js
-      - name: Validate site data and local assets
-        run: |
-          python - <<'PY'
-          import json
-          from html.parser import HTMLParser
-          from pathlib import Path
-
-          root = Path(".")
-          data = json.loads((root / "data/site.json").read_text(encoding="utf-8"))
-          assert isinstance(data.get("profile"), dict), "profile must be an object"
-          assert isinstance(data.get("items"), list), "items must be an array"
-
-          class Audit(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.ids = set()
-                  self.refs = []
-              def handle_starttag(self, tag, attrs):
-                  attrs = dict(attrs)
-                  if attrs.get("id"):
-                      value = attrs["id"]
-                      assert value not in self.ids, f"duplicate id: {value}"
-                      self.ids.add(value)
-                  for key in ("src", "href"):
-                      value = attrs.get(key, "")
-                      if value and not value.startswith(("http://", "https://", "mailto:", "tel:", "#", "data:")):
-                          path = value.split("?", 1)[0].split("#", 1)[0]
-                          if path and not path.startswith("//"):
-                              self.refs.append(path)
-
-          for filename in ("index.html", "admin.html"):
-              parser = Audit()
-              parser.feed((root / filename).read_text(encoding="utf-8"))
-              for ref in parser.refs:
-                  if ref.endswith((".css", ".js", ".json", ".png", ".jpg", ".svg", ".webp")):
-                      assert (root / ref).exists(), f"{filename}: missing local asset {ref}"
-          print("Site data, HTML IDs and local assets validated.")
-          PY
+          node --check pwa.js
+          node --check service-worker.js
+          node --input-type=module --check < workers/turnstile/worker.js
+      - name: Validate site data, metadata, sitemap and local assets
+        run: python .github/scripts/validate_site.py
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site files
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
+
   deploy:
+    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
+    needs: validate
+    permissions:
+      pages: write
+      id-token: write
+      actions: read
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
