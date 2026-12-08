@@ -1,0 +1,55 @@
+name: گزارش باگ
+description: گزارش خطا، رفتار نادرست یا مشکل امنیتی غیرحساس در وب‌سایت
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        لطفاً اطلاعات محرمانه، توکن GitHub، رمز عبور یا اطلاعات شخصی را در Issue عمومی قرار ندهید.
+        آسیب‌پذیری‌های امنیتی را مطابق SECURITY.md به‌صورت خصوصی گزارش کنید.
+  - type: textarea
+    id: summary
+    attributes:
+      label: شرح مشکل
+      description: چه اتفاقی افتاده است؟
+      placeholder: شرح دقیق و کوتاه
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: مراحل بازتولید
+      description: مراحل لازم برای مشاهده مشکل را بنویسید.
+      placeholder: |
+        1. صفحه را باز کنید...
+        2. روی ... بزنید
+        3. خطا رخ می‌دهد
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: نتیجه مورد انتظار
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: دستگاه و مرورگر
+      options:
+        - Android / Chrome
+        - iPhone / Safari
+        - Windows / Chrome
+        - Windows / Edge
+        - macOS / Safari
+        - Linux / Firefox
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: تصویر یا پیام خطا
+      description: در صورت امکان، اسکرین‌شات بدون اطلاعات شخصی یا متن خطا را اضافه کنید.
+    validations:
+      required: false

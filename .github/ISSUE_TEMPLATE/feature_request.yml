@@ -1,0 +1,40 @@
+name: پیشنهاد قابلیت
+description: پیشنهاد بهبود تجربه کاربری، کیفیت، دسترس‌پذیری یا عملکرد
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: چه نیازی وجود دارد؟
+      description: مسئله‌ای را که این قابلیت حل می‌کند توضیح دهید.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: پیشنهاد شما
+      description: رفتار پیشنهادی را با جزئیات شرح دهید.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: بخش مرتبط
+      options:
+        - Website / UI
+        - SEO / Search
+        - Accessibility
+        - Performance / PWA
+        - Admin panel
+        - Security / Privacy
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: راه‌حل‌های جایگزین
+      description: هر راه‌حل یا محدودیت دیگری را بنویسید.
+    validations:
+      required: false

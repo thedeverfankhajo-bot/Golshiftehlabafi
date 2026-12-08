@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import date, datetime
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -84,6 +85,16 @@ VIDEO_RE = re.compile(r"^uploads/[\w.-]+\.(?:mp4|webm|mov)$", re.I)
 require(isinstance(data, dict), "data/site.json must be an object")
 if isinstance(data, dict):
     require(data.get("schemaVersion") == 1, "unsupported data schemaVersion")
+    updated_at = data.get("updatedAt")
+    if updated_at is not None:
+        require(isinstance(updated_at, str), "updatedAt must be ISO 8601 text")
+        if isinstance(updated_at, str):
+            try:
+                parsed_updated_at = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+                require(parsed_updated_at.tzinfo is not None,
+                        "updatedAt must include a timezone")
+            except ValueError:
+                ERRORS.append("updatedAt must be a valid ISO 8601 timestamp")
     profile = data.get("profile")
     items = data.get("items")
     require(isinstance(profile, dict), "profile must be an object")
@@ -389,6 +400,28 @@ if sitemap_path.exists():
                         f"sitemap image is missing or unsafe: {image_url}")
         for node in sitemap.findall(".//image:image/image:title", ns):
             require(bool((node.text or "").strip()), "sitemap image title must not be empty")
+
+        sitemap_image_nodes = sitemap.findall(".//image:image/image:loc", ns)
+        sitemap_image_urls = [node.text or "" for node in sitemap_image_nodes]
+        require(len(sitemap_image_urls) == len(set(sitemap_image_urls)),
+                "sitemap contains duplicate image URLs")
+        expected_image_urls: set[str] = set()
+        if isinstance(data, dict) and isinstance(data.get("items"), list):
+            for item in data["items"]:
+                if not isinstance(item, dict) or item.get("published") is not True or item.get("type") != "image":
+                    continue
+                source = item.get("src")
+                media = safe_relative_file(source, IMAGE_RE, "uploads")
+                if media is not None and media.is_file():
+                    expected_image_urls.add(BASE_URL + source)
+        require(set(sitemap_image_urls) == expected_image_urls,
+                "sitemap image entries must match all and only published gallery images")
+
+        for node in sitemap.findall(".//sm:lastmod", ns):
+            try:
+                date.fromisoformat((node.text or "").strip())
+            except ValueError:
+                ERRORS.append("sitemap lastmod values must be valid ISO calendar dates")
     except Exception as exc:
         ERRORS.append(f"sitemap.xml: invalid XML ({exc})")
 else:

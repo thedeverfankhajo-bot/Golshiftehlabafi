@@ -37,6 +37,9 @@ jobs:
           node --check service-worker.js
           node --input-type=module --check < workers/turnstile/worker.js
 
+      - name: Build crawler metadata and image sitemap
+        run: python .github/scripts/build_seo.py
+
       - name: Validate data, media, HTML, SEO and security guardrails
         run: python .github/scripts/validate_site.py
 

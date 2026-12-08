@@ -269,6 +269,8 @@
   }
 
   async function writeSiteData(message) {
+    // Keep crawler-facing sitemap lastmod metadata aligned with every content edit.
+    siteData.updatedAt = new Date().toISOString();
     const current = await getFile(DATA_PATH);
 
     if (dataSha && current.sha !== dataSha) {
