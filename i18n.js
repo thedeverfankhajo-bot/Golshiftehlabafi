@@ -688,10 +688,6 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const t = key => (TEXT[current]?.[key] || EN[key] || key);
   let current = "fa";
-  let gateOpenedAt = Date.now();
-  let turnstileToken = "";
-  let turnstileWidgetId = null;
-  let turnstileReady = false;
 
   function getPreferredLanguage() {
     const browser = String(navigator.language || "en").toLowerCase().split("-")[0];
@@ -716,13 +712,18 @@
     });
     const picker = $("#languageMenu");
     if (picker) picker.value = current;
-    const gatePicker = $("#gateLanguage");
-    if (gatePicker) gatePicker.value = current;
-    document.title = "Golshifteh Labafi | " + t("hairArtist");
+    const localizedTitle = (current === "fa" ? "گلشیفته لبافی | " : "Golshifteh Labafi | ") + t("hairArtist");
+    document.title = localizedTitle;
     const desc = $('meta[name="description"]');
-    if (desc) desc.content = t("heroBio");
+    const ogTitle = $('meta[property="og:title"]');
     const og = $('meta[property="og:description"]');
+    const twitterTitle = $('meta[name="twitter:title"]');
+    const twitterDescription = $('meta[name="twitter:description"]');
+    if (desc) desc.content = t("heroBio");
+    if (ogTitle) ogTitle.content = localizedTitle;
     if (og) og.content = t("heroBio");
+    if (twitterTitle) twitterTitle.content = localizedTitle;
+    if (twitterDescription) twitterDescription.content = t("heroBio");
     if (persist) {
       try { sessionStorage.setItem("golshifteh.language", current); } catch { /* Private browsing may disable storage. */ }
     }
@@ -730,7 +731,7 @@
   }
 
   function fillLanguagePickers() {
-    const selects = [$("#gateLanguage"), $("#languageMenu")].filter(Boolean);
+    const selects = [$("#languageMenu")].filter(Boolean);
     selects.forEach(select => {
       select.replaceChildren();
       LANGUAGES.forEach(lang => {
@@ -742,131 +743,6 @@
     });
   }
 
-  function showGate(message) {
-    const gate = $("#languageGate");
-    if (!gate) return;
-    gate.hidden = false;
-    document.body.classList.add("gate-open");
-    const note = $("#gateStatus");
-    if (note && message) note.textContent = message;
-  }
-
-  function enterSite() {
-    const gate = $("#languageGate");
-    if (gate) gate.hidden = true;
-    document.body.classList.remove("gate-open");
-    try { sessionStorage.setItem("golshifteh.gate-passed", "1"); sessionStorage.setItem("golshifteh.language", current); } catch { /* Ignore storage errors. */ }
-    const main = $("#main");
-    if (main) main.setAttribute("tabindex", "-1");
-    if (main) main.focus({ preventScroll: true });
-  }
-
-  async function verifyWithWorker(token) {
-    const endpoint = String(window.SITE_CONFIG?.turnstileVerifyUrl || "").trim();
-    if (!endpoint) throw new Error(t("gateBotPending"));
-    let url;
-    try { url = new URL(endpoint); } catch { throw new Error("The verification endpoint is not a valid HTTPS URL."); }
-    if (url.protocol !== "https:") throw new Error("The verification endpoint must use HTTPS.");
-    const response = await fetch(url.href, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token, action: "site_entry" }),
-      credentials: "omit",
-      cache: "no-store"
-    });
-    if (!response.ok) throw new Error(t("gateBotPending"));
-    const result = await response.json();
-    if (result?.success !== true) throw new Error(t("gateBotPending"));
-    return true;
-  }
-
-  function setupTurnstile() {
-    const siteKey = String(window.SITE_CONFIG?.turnstileSiteKey || "").trim();
-    const endpoint = String(window.SITE_CONFIG?.turnstileVerifyUrl || "").trim();
-    const widget = $("#turnstileWidget");
-    const fallback = $("#basicHumanCheck");
-    const note = $("#gateSecurityNote");
-    if (!siteKey || !endpoint || !widget || !fallback) {
-      if (widget) widget.hidden = true;
-      if (fallback) fallback.hidden = false;
-      return;
-    }
-    fallback.hidden = true;
-    widget.hidden = false;
-    if (note) note.textContent = "Cloudflare Turnstile is configured. Complete its check to continue.";
-    const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      if (!window.turnstile) return;
-      turnstileReady = true;
-      turnstileWidgetId = window.turnstile.render(widget, {
-        sitekey: siteKey,
-        action: "site_entry",
-        theme: "auto",
-        language: current,
-        callback: token => { turnstileToken = token; },
-        "expired-callback": () => { turnstileToken = ""; },
-        "error-callback": () => { turnstileToken = ""; }
-      });
-    };
-    script.onerror = () => {
-      if (note) note.textContent = "Security verification could not load. Please check your connection and try again.";
-    };
-    document.head.append(script);
-  }
-
-  async function submitGate(event) {
-    event.preventDefault();
-    const selected = $("#gateLanguage")?.value || getPreferredLanguage();
-    applyLanguage(selected, false);
-    const status = $("#gateStatus");
-    const button = $("#enterSiteButton");
-    const honeypot = $("#websiteField");
-    if (honeypot && honeypot.value.trim()) {
-      if (status) status.textContent = t("gateBotPending");
-      return;
-    }
-    if (navigator.webdriver === true) {
-      if (status) status.textContent = t("gateBotPending");
-      return;
-    }
-    if (Date.now() - gateOpenedAt < 700) {
-      if (status) status.textContent = t("gateBotPending");
-      return;
-    }
-    const configured = Boolean(window.SITE_CONFIG?.turnstileSiteKey && window.SITE_CONFIG?.turnstileVerifyUrl);
-    if (configured) {
-      if (!turnstileToken) {
-        if (status) status.textContent = t("gateBotPending");
-        return;
-      }
-    } else {
-      const human = $("#basicAccept");
-      if (!human?.checked) {
-        if (status) status.textContent = t("gateBotPending");
-        return;
-      }
-    }
-    if (button) button.disabled = true;
-    if (status) status.textContent = t("gateBotPending");
-    try {
-      if (configured) {
-        await verifyWithWorker(turnstileToken);
-      }
-      enterSite();
-    } catch (error) {
-      if (status) status.textContent = error.message || t("gateBotPending");
-      turnstileToken = "";
-      if (turnstileReady && turnstileWidgetId !== null) {
-        try { window.turnstile.reset(turnstileWidgetId); } catch { /* Ignore widget reset errors. */ }
-      }
-    } finally {
-      if (button) button.disabled = false;
-    }
-  }
-
   function init() {
     fillLanguagePickers();
     const saved = (() => { try { return sessionStorage.getItem("golshifteh.language"); } catch { return ""; } })();
@@ -874,18 +750,7 @@
     applyLanguage(preferred, false);
     const menu = $("#languageMenu");
     if (menu) menu.addEventListener("change", () => applyLanguage(menu.value));
-    const gatePicker = $("#gateLanguage");
-    if (gatePicker) gatePicker.addEventListener("change", () => applyLanguage(gatePicker.value, false));
-    const form = $("#languageGateForm");
-    if (form) form.addEventListener("submit", submitGate);
-    const passed = (() => { try { return sessionStorage.getItem("golshifteh.gate-passed") === "1"; } catch { return false; } })();
-    if (passed) {
-      enterSite();
-    } else {
-      gateOpenedAt = Date.now();
-      showGate();
-      setupTurnstile();
-    }
+    // Public content remains directly accessible; language is a preference, not access control.
   }
 
   window.SITE_I18N = {

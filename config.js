@@ -6,7 +6,4 @@ window.SITE_CONFIG = Object.freeze({
   phone: "09134049592",
   instagram: "https://www.instagram.com/golshifteh.labafi.hairstylist",
   threads: "",
-  // Public Turnstile site key and HTTPS Worker endpoint; configure only after deploying the Worker.
-  turnstileSiteKey: "",
-  turnstileVerifyUrl: ""
 });

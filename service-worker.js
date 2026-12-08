@@ -1,7 +1,7 @@
 "use strict";
 
 const CACHE_PREFIX = "golshifteh-public-";
-const CACHE_NAME = CACHE_PREFIX + "v2";
+const CACHE_NAME = CACHE_PREFIX + "v3";
 const SCOPE = self.registration.scope;
 const SHELL = [
   "index.html",

@@ -6,16 +6,23 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="author" content="Golshifteh Labafi">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://challenges.cloudflare.com https://*.workers.dev; frame-src https://challenges.cloudflare.com; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'; upgrade-insecure-requests">
   <meta name="theme-color" content="#251d25">
-  <meta name="description" content="گلشیفته لبافی، آرایشگر و استایلیست مو. مشاهده نمونه‌کارها، آشنایی با خدمات و هماهنگی نوبت از راه‌های ارتباطی مستقیم.">
+  <meta name="description" content="گلشیفته لبافی، آرایشگر و استایلیست مو؛ معرفی خدمات زیبایی، میکاپ، شینیون و نمونه‌کارها. مشاهده گالری و تماس مستقیم برای هماهنگی نوبت.">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="گلشیفته لبافی">
+  <meta property="og:url" content="https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/">
   <meta property="og:title" content="گلشیفته لبافی | آرایشگر و استایلیست مو">
-  <meta property="og:description" content="گالری نمونه‌کارها و راه‌های ارتباطی گلشیفته لبافی.">
+  <meta property="og:description" content="معرفی خدمات زیبایی، گالری نمونه‌کارها و راه‌های تماس با گلشیفته لبافی.">
   <meta property="og:locale" content="fa_IR">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/uploads/fcf478a3-0680-4383-a33c-9dcf993aa587-1000058736.jpg">
+  <meta property="og:image:alt" content="نمونه‌کار شینیون گلشیفته لبافی">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="گلشیفته لبافی | آرایشگر و استایلیست مو">
-  <meta name="twitter:description" content="مشاهده خدمات، نمونه‌کارها و راه‌های تماس با گلشیفته لبافی.">
+  <meta name="twitter:description" content="مشاهده خدمات زیبایی، نمونه‌کارها و راه‌های تماس با گلشیفته لبافی.">
+  <meta name="twitter:image" content="https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/uploads/fcf478a3-0680-4383-a33c-9dcf993aa587-1000058736.jpg">
+  <meta name="twitter:image:alt" content="نمونه‌کار شینیون گلشیفته لبافی">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="color-scheme" content="light">
@@ -23,16 +30,41 @@
   <title>گلشیفته لبافی | آرایشگر و استایلیست مو</title>
   <link rel="stylesheet" href="styles.css">
   <script src="config.js"></script>
-  <script type="application/ld+json">
+  <script type="application/ld+json" id="structuredData">
   {
     "@context": "https://schema.org",
-    "@type": "Person",
-    "name": "گلشیفته لبافی",
-    "jobTitle": "آرایشگر و استایلیست مو",
-    "telephone": "09134049592",
-    "sameAs": ["https://www.instagram.com/golshifteh.labafi.hairstylist"]
+    "@graph": [
+      {
+        "@type": "Person",
+        "@id": "https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/#person",
+        "name": "گلشیفته لبافی",
+        "jobTitle": "آرایشگر و استایلیست مو",
+        "description": "معرفی خدمات زیبایی، نمونه‌کارها و راه‌های ارتباط مستقیم با گلشیفته لبافی.",
+        "telephone": "09134049592",
+        "url": "https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/",
+        "sameAs": ["https://www.instagram.com/golshifteh.labafi.hairstylist"],
+        "knowsAbout": ["Hair styling", "Bridal updos", "Makeup", "Hair coloring", "Hair care"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/#website",
+        "url": "https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/",
+        "name": "گلشیفته لبافی | آرایشگر و استایلیست مو",
+        "inLanguage": "fa-IR",
+        "publisher": {"@id": "https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/#person"}
+      },
+      {
+        "@type": "WebPage",
+        "@id": "https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/#webpage",
+        "url": "https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/",
+        "name": "گلشیفته لبافی | آرایشگر و استایلیست مو",
+        "inLanguage": "fa-IR",
+        "isPartOf": {"@id": "https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/#website"},
+        "mainEntity": {"@id": "https://thedeverfankhajo-bot.github.io/Golshiftehlabafi/#person"}
+      }
+    ]
   }
-  </script>
+
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip">رفتن به محتوای اصلی</a>
@@ -115,7 +147,13 @@
           <p data-i18n="servicesCopy">فهرست خدمات از پنل مدیریت قابل ویرایش است. برای جزئیات و هماهنگی، تماس بگیرید.</p>
         </div>
         <div class="services-grid" id="servicesGrid">
-          <div class="service-placeholder"><span>✳</span><p>جزئیات خدمات از طریق تماس قابل پرس‌وجو است.</p><a href="#contact">ارتباط با گلشیفته ←</a></div>
+          <article class="service-card"><span class="service-index">01</span><h3>میکاپ و شینیون</h3><p>برای جزئیات و هماهنگی تماس بگیرید.</p></article>
+          <article class="service-card"><span class="service-index">02</span><h3>خدمات عروس</h3><p>برای جزئیات و هماهنگی تماس بگیرید.</p></article>
+          <article class="service-card"><span class="service-index">03</span><h3>اصلاح و طراحی ابرو</h3><p>برای جزئیات و هماهنگی تماس بگیرید.</p></article>
+          <article class="service-card"><span class="service-index">04</span><h3>کاشت و لمینت ناخن</h3><p>برای جزئیات و هماهنگی تماس بگیرید.</p></article>
+          <article class="service-card"><span class="service-index">05</span><h3>رنگ، لایت و کراتین مو</h3><p>برای جزئیات و هماهنگی تماس بگیرید.</p></article>
+          <article class="service-card"><span class="service-index">06</span><h3>اکستنشن و کاشت مژه</h3><p>برای جزئیات و هماهنگی تماس بگیرید.</p></article>
+          <article class="service-card"><span class="service-index">07</span><h3>فیشیال و پاکسازی پوست صورت</h3><p>برای جزئیات و هماهنگی تماس بگیرید.</p></article>
         </div>
       </div>
     </section>
@@ -131,12 +169,14 @@
           <label class="gallery-search"><span aria-hidden="true">⌕</span><input id="gallerySearch" type="search" placeholder="جستجو در نمونه‌کارها..." aria-label="جستجو در نمونه‌کارها" data-i18n-placeholder="search" data-i18n-aria="search"></label>
         </div>
         <div class="gallery-grid" id="galleryGrid" aria-live="polite">
-          <div class="gallery-empty">
-            <span class="empty-icon">✳</span>
-            <h3 data-i18n="emptyTitle">گالری در انتظار نمونه‌کارهای شماست</h3>
-            <p data-i18n="emptyDesc">برای دیدن کارهای منتشرشده، صفحه اینستاگرام گلشیفته را ببینید. تصاویر واقعی را می‌توانید از پنل مدیریت به این بخش اضافه کنید.</p>
-            <a class="button button-outline" data-instagram-link href="https://www.instagram.com/golshifteh.labafi.hairstylist" target="_blank" rel="noopener noreferrer" data-i18n="instagramView">مشاهده اینستاگرام <span aria-hidden="true">↗</span></a>
-          </div>
+          <article class="gallery-item">
+            <div class="gallery-media">
+              <button class="gallery-image-button" type="button" data-preview="uploads/fcf478a3-0680-4383-a33c-9dcf993aa587-1000058736.jpg" data-caption="شینیون">
+                <img src="uploads/fcf478a3-0680-4383-a33c-9dcf993aa587-1000058736.jpg" alt="نمونه‌کار شینیون گلشیفته لبافی" loading="lazy" decoding="async">
+              </button>
+            </div>
+            <div class="gallery-meta"><h3>شینیون</h3><small class="gallery-category">شینیون</small></div>
+          </article>
         </div>
       </div>
     </section>
@@ -189,25 +229,6 @@
     <img id="dialogImage" src="" alt="">
     <p id="dialogCaption"></p>
   </dialog>
-  <div id="languageGate" class="language-gate" hidden>
-    <form id="languageGateForm" class="language-gate-card">
-      <div class="gate-mark">GL</div>
-      <p class="eyebrow">GOLSHIFTEH LABAFI</p>
-      <h1 data-i18n="gateTitle">به وب‌سایت گلشیفته لبافی خوش آمدید</h1>
-      <p class="gate-intro" data-i18n="gateIntro">زبان خود را انتخاب کنید و بررسی ورود را انجام دهید.</p>
-      <label class="gate-label" for="gateLanguage" data-i18n="gateLanguage">انتخاب زبان</label>
-      <select id="gateLanguage" class="gate-select"></select>
-      <section class="gate-security">
-        <h2 data-i18n="gateSecurityTitle">بررسی امنیت بازدیدکننده</h2>
-        <div id="turnstileWidget" hidden></div>
-        <label id="basicHumanCheck" class="human-check"><input id="basicAccept" type="checkbox"><span data-i18n="gateHuman">من انسان هستم و ربات خودکار نیستم</span></label>
-        <label class="honeypot" aria-hidden="true">Website <input id="websiteField" type="text" tabindex="-1" autocomplete="off"></label>
-        <p id="gateSecurityNote" class="gate-note" data-i18n="gateSecurityNote">بررسی اولیه مرورگر فعال است.</p>
-      </section>
-      <p id="gateStatus" class="gate-status" role="status" aria-live="polite"></p>
-      <button id="enterSiteButton" class="button button-dark gate-submit" type="submit" data-i18n="gateContinue">ورود به وب‌سایت</button>
-    </form>
-  </div>
   <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
   <script src="pwa.js" defer></script>
