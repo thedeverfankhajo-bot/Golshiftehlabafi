@@ -83,7 +83,12 @@
         <a href="#portfolio" data-i18n="navPortfolio">نمونه‌کارها</a>
         <a href="#contact" data-i18n="navContact">ارتباط و نوبت</a>
       </nav>
-      <div class="header-tools"><label class="language-menu-label"><span class="sr-only">Language</span><button id="installButton" class="button button-outline" type="button" hidden data-i18n="installApp">نصب وب‌سایت</button><select id="languageMenu" aria-label="Choose language"></select></label><a class="header-cta" href="#contact" data-i18n="book">هماهنگی نوبت <span aria-hidden="true">←</span></a></div>
+      <div class="header-tools">
+        <button id="themeToggle" class="utility-button" type="button" aria-label="فعال‌کردن حالت تیره" title="فعال‌کردن حالت تیره"><span class="utility-icon" aria-hidden="true">◐</span><span class="utility-label" id="themeToggleLabel">حالت تیره</span></button>
+        <button id="shareButton" class="utility-button share-button" type="button" aria-label="اشتراک‌گذاری وب‌سایت" title="اشتراک‌گذاری وب‌سایت"><span class="utility-icon" aria-hidden="true">↗</span><span class="utility-label" id="shareButtonLabel">اشتراک‌گذاری</span></button>
+        <label class="language-menu-label"><span class="sr-only">Language</span><button id="installButton" class="button button-outline" type="button" hidden data-i18n="installApp">نصب وب‌سایت</button><select id="languageMenu" aria-label="Choose language"></select></label>
+        <a class="header-cta" href="#contact" data-i18n="book">هماهنگی نوبت <span aria-hidden="true">←</span></a>
+      </div>
     </div>
   </header>
 
@@ -167,8 +172,12 @@
         </div>
         <div class="gallery-toolbar">
           <div class="gallery-filters" id="galleryFilters" aria-label="فیلتر نمونه‌کارها"></div>
-          <label class="gallery-search"><span aria-hidden="true">⌕</span><input id="gallerySearch" type="search" placeholder="جستجو در نمونه‌کارها..." aria-label="جستجو در نمونه‌کارها" data-i18n-placeholder="search" data-i18n-aria="search"></label>
+          <div class="gallery-tools">
+            <label class="gallery-sort"><span id="gallerySortLabel">مرتب‌سازی</span><select id="gallerySort" aria-label="مرتب‌سازی نمونه‌کارها"><option value="featured">ترتیب دستی</option><option value="newest">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="title">عنوان</option></select></label>
+            <label class="gallery-search"><span aria-hidden="true">⌕</span><input id="gallerySearch" type="search" placeholder="جستجو در نمونه‌کارها..." aria-label="جستجو در نمونه‌کارها" data-i18n-placeholder="search" data-i18n-aria="search"></label>
+          </div>
         </div>
+        <p class="gallery-results" id="galleryResults" role="status" aria-live="polite">۱ نمونه‌کار</p>
         <div class="gallery-grid" id="galleryGrid" aria-live="polite">
           <article class="gallery-item">
             <div class="gallery-media">
@@ -227,9 +236,16 @@
 
   <dialog class="media-dialog" id="mediaDialog" aria-label="نمایش تصویر بزرگ">
     <form method="dialog"><button class="dialog-close" aria-label="بستن تصویر">×</button></form>
+    <div class="dialog-toolbar">
+      <button id="dialogPrevious" class="dialog-nav" type="button" aria-label="نمونه‌کار قبلی" disabled>→ قبلی</button>
+      <span id="dialogCount" aria-live="polite">۱ / ۱</span>
+      <button id="dialogNext" class="dialog-nav" type="button" aria-label="نمونه‌کار بعدی" disabled>بعدی ←</button>
+    </div>
     <img id="dialogImage" src="" alt="">
     <p id="dialogCaption"></p>
   </dialog>
+  <div class="scroll-progress" id="scrollProgress" role="progressbar" aria-label="پیشرفت پیمایش صفحه" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+  <button id="backToTop" class="back-to-top" type="button" aria-label="بازگشت به بالا" title="بازگشت به بالا" hidden>↑</button>
   <script src="i18n.js" defer></script>
   <script src="app.js" defer></script>
   <script src="pwa.js" defer></script>

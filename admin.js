@@ -9,6 +9,8 @@
   const $ = id => document.getElementById(id);
 
   let token = "";
+  let authIdleTimer = 0;
+  const AUTH_IDLE_MS = 15 * 60 * 1000;
   let siteData = null;
   let dataSha = "";
   let busy = false;
@@ -28,6 +30,15 @@
     seoTitle: "گلشیفته لبافی | آرایشگر و استایلیست مو",
     seoDescription: "گلشیفته لبافی، آرایشگر و استایلیست مو. مشاهده نمونه‌کارها و هماهنگی نوبت."
   };
+
+  function refreshAuthIdle() {
+    if (!token) return;
+    clearTimeout(authIdleTimer);
+    authIdleTimer = window.setTimeout(() => {
+      logout();
+      toast("به دلیل ۱۵ دقیقه عدم فعالیت، اتصال پنل به‌صورت خودکار قطع شد.");
+    }, AUTH_IDLE_MS);
+  }
 
   function toast(message, error = false) {
     const node = $("toast");
@@ -1031,6 +1042,7 @@
       input.value = "";
       $("loginPanel").hidden = true;
       $("dashboard").hidden = false;
+      refreshAuthIdle();
       toast("اتصال برقرار شد؛ می‌توانید محتوا را مدیریت کنید.");
     } catch (error) {
       token = "";
@@ -1261,6 +1273,8 @@
   }
 
   function logout() {
+    clearTimeout(authIdleTimer);
+    authIdleTimer = 0;
     token = "";
     siteData = null;
     dataSha = "";
@@ -1325,7 +1339,17 @@
   $("searchItems").addEventListener("input", renderItems);
   $("exportButton").addEventListener("click", exportBackup);
   $("logoutButton").addEventListener("click", logout);
-  window.addEventListener("pagehide", () => { token = ""; $("githubToken").value = ""; });
+  ["pointerdown", "keydown", "input", "change"].forEach(type => {
+    document.addEventListener(type, event => {
+      const dashboard = $("dashboard");
+      if (token && dashboard && !dashboard.hidden && dashboard.contains(event.target)) refreshAuthIdle();
+    }, { passive: true });
+  });
+  window.addEventListener("pagehide", () => {
+    clearTimeout(authIdleTimer);
+    token = "";
+    $("githubToken").value = "";
+  });
 
   resetEditor();
 })();

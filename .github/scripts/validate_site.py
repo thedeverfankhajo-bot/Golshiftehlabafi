@@ -341,6 +341,24 @@ for filename in HTML_FILES:
                 "homepage Open Graph image must be an HTTPS URL")
         require(audit.main_count == 1, "homepage must contain exactly one main element")
         require(audit.h1_count >= 1, "homepage must contain a primary h1 heading")
+        homepage_source = page.read_text(encoding="utf-8")
+        for control_id in ("themeToggle", "shareButton", "gallerySort", "galleryResults",
+                           "dialogPrevious", "dialogNext", "scrollProgress", "backToTop"):
+            require(f'id="{control_id}"' in homepage_source,
+                    f"homepage missing enhanced control {control_id}")
+        app_source = (ROOT / "app.js").read_text(encoding="utf-8")
+        css_source = (ROOT / "styles.css").read_text(encoding="utf-8")
+        require("navigator.share" in app_source,
+                "app.js must support native website sharing")
+        require("localStorage.setItem(\"golshifteh.theme\"" in app_source,
+                "app.js must persist the display preference")
+        require("ArrowLeft" in app_source and "ArrowRight" in app_source,
+                "gallery lightbox must support keyboard navigation")
+        require("innerHTML" not in app_source,
+                "public app.js must avoid dynamic HTML string injection")
+        require(':root[data-theme="dark"]' in css_source,
+                "styles.css must include the dark theme")
+
         require(bool(audit.jsonld_blocks), "homepage missing a closed JSON-LD script block")
         for number, block in enumerate(audit.jsonld_blocks, 1):
             try:
